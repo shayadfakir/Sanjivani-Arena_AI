@@ -1,6 +1,14 @@
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { createApp } from './server.js';
+
+// Connect to MongoDB
+try {
+  await connectDatabase(env.MONGODB_URI);
+} catch (err: any) {
+  logger.error('Database connection failed, starting server in offline mode:', { error: err.message });
+}
 
 const { httpServer } = createApp(env);
 
@@ -10,8 +18,9 @@ const server = httpServer.listen(env.PORT, env.HOST, () => {
 });
 
 // Graceful shutdown handling
-const shutdown = (signal: string) => {
+const shutdown = async (signal: string) => {
   logger.info(`Received ${signal}. Gracefully closing server...`);
+  await disconnectDatabase();
   server.close(() => {
     logger.info('HTTP server closed. Exiting process.');
     process.exit(0);

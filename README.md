@@ -9,7 +9,7 @@
 
 ClassQuiz uses a modern, high-performance TypeScript monorepo architecture:
 - **`apps/web`**: React 18, Vite, TypeScript, Tailwind CSS, Lucide icons, TanStack Query, React Hook Form, Socket.IO Client.
-- **`apps/api`**: Node.js, Express, TypeScript, Socket.IO, Mongoose (MongoDB Atlas / local), Zod validation, Argon2 password hashing.
+- **`apps/api`**: Node.js, Express, TypeScript, Socket.IO, Mongoose (MongoDB Atlas / local), Zod validation, Argon2id password hashing, JWT Access & Rotated Refresh Tokens.
 - **`packages/shared`**: Shared TypeScript types, Zod validation schemas, domain constants, and error definitions.
 - **`docs`**: Technical specifications, architecture diagrams, socket event contracts, test plan, and deployment guide.
 
@@ -39,7 +39,8 @@ ClassQuiz uses a modern, high-performance TypeScript monorepo architecture:
 1. **Color-Only Mobile View**: During an active question, student phones only receive the question number, time remaining, and four large colored buttons (Red, Blue, Yellow, Green). Question text, option text, and correct answer are **never** delivered to student sockets.
 2. **Delayed Answer Reveal**: Classroom projector displays question text and option cards, but correct answers are revealed only when the server timer closes.
 3. **Server-Authoritative Timer**: Timestamps and answer acceptance deadlines are calculated on the server in UTC.
-4. **Atomic Submissions**: Database unique constraints guarantee at most one answer per student per question.
+4. **Atomic Submissions**: Database unique constraints (`sessionId + questionId + studentId`) guarantee at most one answer per student per question.
+5. **Secure Authentication & Session Revocation**: Passwords hashed with Argon2id; access tokens are short-lived; refresh tokens are stored hashed (SHA-256) in MongoDB and rotated on every use with replay detection and instant revocation on logout.
 
 ---
 
@@ -61,9 +62,15 @@ cp .env.example .env
 # Install monorepo dependencies
 npm install
 
-# Run typecheck and tests
+# Run typecheck, unit tests, and integration tests
 npm run typecheck
 npm test
+
+# Security vulnerability audit
+npm audit
+
+# Production build
+npm run build
 
 # Start development servers
 npm run dev:api    # Starts API on http://localhost:5000

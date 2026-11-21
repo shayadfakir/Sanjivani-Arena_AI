@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { Server as SocketIOServer } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents, ServerEnv } from '@classquiz/shared';
 import { healthRouter } from './routes/health.js';
+import { authRouter } from './routes/auth.js';
 import { logger } from './config/logger.js';
 
 export interface AppInstance {
@@ -50,6 +51,7 @@ export function createApp(env: ServerEnv): AppInstance {
 
   // Attach Routes
   app.use('/api', healthRouter);
+  app.use('/api/auth', authRouter);
 
   // 404 Handler
   app.use((req: Request, res: Response) => {
@@ -60,10 +62,20 @@ export function createApp(env: ServerEnv): AppInstance {
   });
 
   // Centralized Error Handler
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     logger.error('Unhandled request error:', { error: err.message, stack: err.stack });
-    res.status(500).json({
-      error: 'Internal Server Error',
+
+    // Handle MongoDB duplicate key collision safely
+    if (err.code === 11000) {
+      res.status(409).json({
+        error: 'Conflict',
+        message: 'A resource with this identifier already exists',
+      });
+      return;
+    }
+
+    res.status(err.status || 500).json({
+      error: err.name || 'Internal Server Error',
       message: env.NODE_ENV === 'production' ? 'An unexpected error occurred' : err.message,
     });
   });

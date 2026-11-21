@@ -19,7 +19,13 @@ export const CreateSessionSchema = z.object({
       autoAdvanceQuestions: z.boolean().default(false),
       allowLateJoin: z.boolean().default(false),
     })
-    .default({}),
+    .default({
+      allowSpeedBonus: true,
+      leaderboardDurationSeconds: 6,
+      maxParticipants: APP_LIMITS.DEFAULT_ROOM_CAPACITY,
+      autoAdvanceQuestions: false,
+      allowLateJoin: false,
+    }),
 });
 
 export const JoinSessionSchema = z.object({

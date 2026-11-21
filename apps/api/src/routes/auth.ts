@@ -1,0 +1,24 @@
+import { Router } from 'express';
+import { register, login, refresh, logout, getMe } from '../controllers/auth.controller.js';
+import { validateBody } from '../middleware/validate.js';
+import { requireAuth, requireTeacher, requireStudent } from '../middleware/auth.js';
+import { RegisterSchema, LoginSchema, RefreshTokenSchema } from '@classquiz/shared';
+
+export const authRouter = Router();
+
+authRouter.post('/register', validateBody(RegisterSchema), register);
+authRouter.post('/login', validateBody(LoginSchema), login);
+authRouter.post('/refresh', validateBody(RefreshTokenSchema), refresh);
+authRouter.post('/logout', logout);
+authRouter.get('/me', requireAuth, getMe);
+
+// Test routes for role authorization testing
+if (process.env.NODE_ENV === 'test') {
+  authRouter.get('/test-teacher', requireTeacher, (_req, res) => {
+    res.json({ message: 'Teacher access granted' });
+  });
+
+  authRouter.get('/test-student', requireStudent, (_req, res) => {
+    res.json({ message: 'Student access granted' });
+  });
+}

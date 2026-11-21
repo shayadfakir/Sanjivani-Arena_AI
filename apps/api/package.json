@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "test": "tsx --env-file=../../.env.test --test tests/env.test.ts tests/health.test.ts",
+    "test": "tsx --env-file=../../.env.test --test tests/env.test.ts tests/health.test.ts tests/auth.test.ts",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
@@ -20,12 +20,14 @@
     "helmet": "^8.0.0",
     "socket.io": "^4.8.1",
     "winston": "^3.17.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.10.1",
+    "mongodb-memory-server": "^11.3.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3"
   }
