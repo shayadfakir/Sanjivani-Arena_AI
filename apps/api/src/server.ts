@@ -1,0 +1,72 @@
+import express, { type Express, type Request, type Response, type NextFunction } from 'express';
+import http from 'http';
+import cors from 'cors';
+import helmet from 'helmet';
+import { Server as SocketIOServer } from 'socket.io';
+import type { ClientToServerEvents, ServerToClientEvents, ServerEnv } from '@classquiz/shared';
+import { healthRouter } from './routes/health.js';
+import { logger } from './config/logger.js';
+
+export interface AppInstance {
+  app: Express;
+  httpServer: http.Server;
+  io: SocketIOServer<ClientToServerEvents, ServerToClientEvents>;
+}
+
+export function createApp(env: ServerEnv): AppInstance {
+  const app = express();
+  const httpServer = http.createServer(app);
+
+  // Security Middlewares
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // Managed by frontend hosting
+    })
+  );
+
+  app.use(
+    cors({
+      origin: [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+    })
+  );
+
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+  // Socket.IO Setup
+  const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(httpServer, {
+    cors: {
+      origin: [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      methods: ['GET', 'POST'],
+      credentials: true,
+    },
+    pingInterval: 10000,
+    pingTimeout: 5000,
+    maxHttpBufferSize: 1e6, // 1MB
+  });
+
+  // Attach Routes
+  app.use('/api', healthRouter);
+
+  // 404 Handler
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      error: 'Not Found',
+      message: `Endpoint ${req.method} ${req.originalUrl} not found`,
+    });
+  });
+
+  // Centralized Error Handler
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    logger.error('Unhandled request error:', { error: err.message, stack: err.stack });
+    res.status(500).json({
+      error: 'Internal Server Error',
+      message: env.NODE_ENV === 'production' ? 'An unexpected error occurred' : err.message,
+    });
+  });
+
+  return { app, httpServer, io };
+}

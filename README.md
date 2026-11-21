@@ -1,0 +1,83 @@
+# ClassQuiz
+
+> **Play. Answer. Compete. Win.**  
+> A production-grade, real-time classroom quiz platform designed for 50+ simultaneous students in a single live room.
+
+---
+
+## Architecture Overview
+
+ClassQuiz uses a modern, high-performance TypeScript monorepo architecture:
+- **`apps/web`**: React 18, Vite, TypeScript, Tailwind CSS, Lucide icons, TanStack Query, React Hook Form, Socket.IO Client.
+- **`apps/api`**: Node.js, Express, TypeScript, Socket.IO, Mongoose (MongoDB Atlas / local), Zod validation, Argon2 password hashing.
+- **`packages/shared`**: Shared TypeScript types, Zod validation schemas, domain constants, and error definitions.
+- **`docs`**: Technical specifications, architecture diagrams, socket event contracts, test plan, and deployment guide.
+
+```
+                    ┌─────────────────────────┐
+                    │      Teacher Laptop     │
+                    │   (Session Controller)  │
+                    └────────────┬────────────┘
+                                 │ HTTPS / WSS
+                                 ▼
+┌──────────────────┐      ┌─────────────┐      ┌─────────────────────────┐
+│ Classroom Display│◄────►│  ClassQuiz  │◄────►│    Student Mobile UI    │
+│  (Projector/TV)  │      │  Node.js API│      │   (Color-Only Buttons)  │
+└──────────────────┘      └──────┬──────┘      └─────────────────────────┘
+                                 │
+                                 ▼
+                          ┌─────────────┐
+                          │   MongoDB   │
+                          │   Database  │
+                          └─────────────┘
+```
+
+---
+
+## Anti-Cheating & Data Separation Guarantee
+
+1. **Color-Only Mobile View**: During an active question, student phones only receive the question number, time remaining, and four large colored buttons (Red, Blue, Yellow, Green). Question text, option text, and correct answer are **never** delivered to student sockets.
+2. **Delayed Answer Reveal**: Classroom projector displays question text and option cards, but correct answers are revealed only when the server timer closes.
+3. **Server-Authoritative Timer**: Timestamps and answer acceptance deadlines are calculated on the server in UTC.
+4. **Atomic Submissions**: Database unique constraints guarantee at most one answer per student per question.
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Node.js >= 20.0.0 (v24 LTS recommended)
+- npm >= 10.0.0
+- MongoDB instance (MongoDB Atlas free tier M0 or local MongoDB)
+
+### Installation
+```bash
+# Clone and enter directory
+cd QUIZ-APP
+
+# Copy environment variables
+cp .env.example .env
+
+# Install monorepo dependencies
+npm install
+
+# Run typecheck and tests
+npm run typecheck
+npm test
+
+# Start development servers
+npm run dev:api    # Starts API on http://localhost:5000
+npm run dev:web    # Starts Web on http://localhost:5173
+```
+
+---
+
+## Documentation
+
+- [System Architecture](file:///docs/ARCHITECTURE.md)
+- [Real-Time Socket Event Contract](file:///docs/SOCKET_EVENTS.md)
+- [Comprehensive Test Plan & 50-User Load Testing](file:///docs/TEST_PLAN.md)
+- [Production Deployment Guide](file:///docs/DEPLOYMENT.md)
+- [Living Project Status & Completion Tracker](file:///PROJECT_STATUS.md)
+- [Architecture Decisions Log](file:///DECISIONS.md)
+- [Changelog](file:///CHANGELOG.md)
