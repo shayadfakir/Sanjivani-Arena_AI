@@ -124,3 +124,22 @@ sequenceDiagram
    - Submissions are queued in-memory and committed atomically to MongoDB with bulk operations or immediate atomic `$setOnInsert`.
    - The server maintains active session memory structures for O(1) response validation and instant leaderboard sorting.
 3. **No Heavy Per-Tick Broadcasts**: The server broadcasts countdown deadlines once (`endsAt`). Clients run local high-precision `requestAnimationFrame` or interval countdowns synced to the server `endsAt`. The server only transmits state transition events (`question:start`, `question:locked`, `question:reveal`, `leaderboard:update`).
+
+
+## 5. Scoring & Coin Ledger Architecture
+
+ClassQuiz implements an authoritative, linear-decay speed scoring model:
+- **Base Points:** 70 points for any correct answer.
+- **Speed Bonus:** Up to 30 points awarded proportionally to remaining question duration:
+  $$\text{speedBonus} = \left\lfloor 30 \times \frac{\text{remainingTimeMs}}{\text{totalDurationMs}} \right\rfloor$$
+- **Incorrect Answer:** 0 points and 0 coins.
+- **Persistence & Idempotency:** The `CoinLedger` model maintains an immutable transaction audit log indexed by `{ sessionId: 1, questionId: 1, studentId: 1 }` ensuring exact-once coin issuance even under network retries.
+
+## 6. Analytics, Telemetry & CSV Export Engine
+
+1. **MongoDB Aggregation Pipelines:** Summary statistics (average accuracy, score distribution, time-series participation) are aggregated using indexed queries on `LiveSession` and `Submission` models, preventing out-of-memory overhead.
+2. **Formula Injection Neutralization:**
+   - Any string value beginning with `=`, `+`, `-`, `@`, `\t`, or `\r` is escaped with a leading single quote (`'`), ensuring downloaded CSV files cannot execute malicious macros or DDE commands in Microsoft Excel or Google Sheets.
+3. **Role & Tenant Isolation:**
+   - Teachers can only view sessions they conducted and students who attended their sessions.
+   - Students can only view their own performance trends and question review history.

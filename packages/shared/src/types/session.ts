@@ -1,13 +1,47 @@
 import { AnswerColor } from '../constants/colors.js';
 
 export type SessionState =
-  | 'LOBBY'
-  | 'QUESTION_ACTIVE'
-  | 'QUESTION_LOCKED'
-  | 'QUESTION_REVEAL'
-  | 'LEADERBOARD'
+  | 'CREATED'
+  | 'WAITING'
+  | 'IN_PROGRESS'
+  | 'PAUSED'
   | 'COMPLETED'
   | 'CANCELLED';
+
+export type QuestionState =
+  | 'READY'
+  | 'WAITING'
+  | 'QUESTION_ACTIVE'
+  | 'ANSWER_SUBMITTED'
+  | 'QUESTION_LOCKED'
+  | 'ANSWER_REVEALED'
+  | 'LEADERBOARD'
+  | 'NEXT_QUESTION'
+  | 'SESSION_COMPLETED';
+
+export interface ProjectorQuestionDTO {
+  questionNumber: number;
+  totalQuestions: number;
+  questionText: string;
+  imageUrl?: string;
+  durationSeconds: number;
+  endsAt: string;
+  options: Array<{
+    color: AnswerColor;
+    text: string;
+  }>;
+  participantCount: number;
+  submissionCount: number;
+}
+
+export interface StudentQuestionDTO {
+  questionNumber: number;
+  totalQuestions: number;
+  availableColors: AnswerColor[];
+  durationSeconds: number;
+  endsAt: string;
+  hasSubmitted: boolean;
+}
 
 export interface ColorOptionMapping {
   color: AnswerColor;

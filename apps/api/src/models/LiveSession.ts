@@ -1,5 +1,26 @@
 import mongoose, { Schema, Document } from 'mongoose';
-import type { SessionState, LiveSessionSettings } from '@classquiz/shared';
+import type { SessionState, QuestionState, LiveSessionSettings, AnswerColor } from '@classquiz/shared';
+
+export interface IColorMapping {
+  color: AnswerColor;
+  optionId: string;
+  text: string;
+}
+
+export interface IParticipant {
+  studentId: mongoose.Types.ObjectId;
+  displayName: string;
+  joinedAt: Date;
+  isOnline: boolean;
+  socketId?: string;
+  totalScore: number;
+  totalCoins: number;
+  streak: number;
+  previousRank?: number;
+  currentRank?: number;
+  correctAnswersCount?: number;
+  totalResponseTimeMs?: number;
+}
 
 export interface ILiveSession extends Document {
   roomCode: string;
@@ -8,6 +29,8 @@ export interface ILiveSession extends Document {
   teacherId: mongoose.Types.ObjectId;
   state: SessionState;
   currentQuestionIndex: number;
+  currentQuestionState: QuestionState;
+  colorMapping?: IColorMapping[];
   totalQuestions: number;
   startedAt?: Date;
   endedAt?: Date;
@@ -15,9 +38,65 @@ export interface ILiveSession extends Document {
   currentQuestionEndsAt?: Date;
   settings: LiveSessionSettings;
   displayToken: string;
+  participants: IParticipant[];
   createdAt: Date;
   updatedAt: Date;
 }
+
+const ParticipantSchema = new Schema<IParticipant>(
+  {
+    studentId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    displayName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    joinedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    isOnline: {
+      type: Boolean,
+      default: true,
+    },
+    socketId: {
+      type: String,
+    },
+    totalScore: {
+      type: Number,
+      default: 0,
+    },
+    totalCoins: {
+      type: Number,
+      default: 0,
+    },
+    streak: {
+      type: Number,
+      default: 0,
+    },
+    previousRank: {
+      type: Number,
+      default: 0,
+    },
+    currentRank: {
+      type: Number,
+      default: 0,
+    },
+    correctAnswersCount: {
+      type: Number,
+      default: 0,
+    },
+    totalResponseTimeMs: {
+      type: Number,
+      default: 0,
+    },
+  },
+  { _id: false }
+);
 
 const LiveSessionSchema = new Schema<ILiveSession>(
   {
@@ -49,20 +128,34 @@ const LiveSessionSchema = new Schema<ILiveSession>(
     state: {
       type: String,
       enum: [
-        'LOBBY',
-        'QUESTION_ACTIVE',
-        'QUESTION_LOCKED',
-        'QUESTION_REVEAL',
-        'LEADERBOARD',
+        'CREATED',
+        'WAITING',
+        'IN_PROGRESS',
+        'PAUSED',
         'COMPLETED',
         'CANCELLED',
       ],
-      default: 'LOBBY',
+      default: 'WAITING',
       index: true,
     },
     currentQuestionIndex: {
       type: Number,
       default: -1,
+    },
+    currentQuestionState: {
+      type: String,
+      enum: ['WAITING', 'QUESTION_ACTIVE', 'ANSWER_SUBMITTED', 'QUESTION_LOCKED', 'ANSWER_REVEALED', 'LEADERBOARD'],
+      default: 'WAITING',
+    },
+    colorMapping: {
+      type: [
+        {
+          color: { type: String, enum: ['RED', 'BLUE', 'YELLOW', 'GREEN'], required: true },
+          optionId: { type: String, required: true },
+          text: { type: String, required: true },
+        },
+      ],
+      default: [],
     },
     totalQuestions: {
       type: Number,
@@ -83,6 +176,10 @@ const LiveSessionSchema = new Schema<ILiveSession>(
       type: String,
       required: true,
     },
+    participants: {
+      type: [ParticipantSchema],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -90,5 +187,9 @@ const LiveSessionSchema = new Schema<ILiveSession>(
 );
 
 LiveSessionSchema.index({ teacherId: 1, state: 1 });
+LiveSessionSchema.index({ roomCode: 1, state: 1 });
+LiveSessionSchema.index({ teacherId: 1, endedAt: -1 });
+LiveSessionSchema.index({ 'participants.studentId': 1, state: 1, endedAt: -1 });
+LiveSessionSchema.index({ quizId: 1, state: 1 });
 
 export const LiveSession = mongoose.model<ILiveSession>('LiveSession', LiveSessionSchema);

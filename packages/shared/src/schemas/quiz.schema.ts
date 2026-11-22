@@ -40,25 +40,53 @@ export const QuestionSchema = z
     }
   );
 
+export const QuizSettingsSchema = z.object({
+  defaultDurationSeconds: z.number().int().min(10).max(120).default(30),
+  randomizeQuestions: z.boolean().default(false),
+  randomizeAnswers: z.boolean().default(false),
+  showLeaderboard: z.boolean().default(true),
+  leaderboardDurationSeconds: z.number().int().min(3).max(15).default(6),
+  maxParticipants: z
+    .number()
+    .int()
+    .min(APP_LIMITS.MIN_ROOM_CAPACITY)
+    .max(APP_LIMITS.MAX_ROOM_CAPACITY)
+    .default(APP_LIMITS.DEFAULT_ROOM_CAPACITY),
+});
+
 export const CreateQuizSchema = z.object({
   title: z
     .string()
     .trim()
     .min(3, { message: 'Title must be at least 3 characters' })
     .max(APP_LIMITS.MAX_TITLE_LENGTH, { message: 'Title too long' }),
-  description: z.string().trim().max(APP_LIMITS.MAX_DESCRIPTION_LENGTH).optional(),
-  subject: z.string().trim().max(50).optional(),
-  coverImageUrl: z.string().url().optional().or(z.literal('')),
+  description: z.string().trim().max(APP_LIMITS.MAX_DESCRIPTION_LENGTH).optional().default(''),
+  subject: z.string().trim().max(50).optional().default('General'),
+  instructions: z.string().trim().max(1000).optional().default(''),
+  coverImageUrl: z.string().url().optional().or(z.literal('')).default(''),
+  status: z.enum(['draft', 'published', 'scheduled']).default('draft'),
   questions: z
     .array(QuestionSchema)
-    .min(APP_LIMITS.MIN_QUESTIONS_PER_QUIZ, { message: 'Quiz must contain at least 1 question' })
-    .max(APP_LIMITS.MAX_QUESTIONS_PER_QUIZ, { message: 'Quiz cannot exceed 50 questions' }),
+    .max(APP_LIMITS.MAX_QUESTIONS_PER_QUIZ, { message: 'Quiz cannot exceed 50 questions' })
+    .default([]),
+  settings: QuizSettingsSchema.default({
+    defaultDurationSeconds: 30,
+    randomizeQuestions: false,
+    randomizeAnswers: false,
+    showLeaderboard: true,
+    leaderboardDurationSeconds: 6,
+    maxParticipants: APP_LIMITS.DEFAULT_ROOM_CAPACITY,
+  }),
 });
 
-export const UpdateQuizSchema = CreateQuizSchema.partial().extend({
-  status: z.enum(['draft', 'published']).optional(),
+export const UpdateQuizSchema = CreateQuizSchema.partial();
+
+export const ScheduleQuizSchema = z.object({
+  scheduledAt: z.string().datetime({ message: 'Must be a valid ISO datetime' }),
+  timezone: z.string().default('Asia/Kolkata'),
 });
 
 export type CreateQuizInput = z.infer<typeof CreateQuizSchema>;
 export type UpdateQuizInput = z.infer<typeof UpdateQuizSchema>;
 export type QuestionInput = z.infer<typeof QuestionSchema>;
+export type ScheduleQuizInput = z.infer<typeof ScheduleQuizSchema>;

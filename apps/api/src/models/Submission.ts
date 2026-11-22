@@ -87,5 +87,7 @@ const SubmissionSchema = new Schema<ISubmission>(
 
 // CRITICAL UNIQUE CONSTRAINT: Exactly one submission per student per question per session!
 SubmissionSchema.index({ sessionId: 1, questionId: 1, studentId: 1 }, { unique: true });
+SubmissionSchema.index({ sessionId: 1, questionIndex: 1 });
+SubmissionSchema.index({ studentId: 1, createdAt: -1 });
 
 export const Submission = mongoose.model<ISubmission>('Submission', SubmissionSchema);

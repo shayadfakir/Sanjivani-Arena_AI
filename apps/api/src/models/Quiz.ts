@@ -1,16 +1,20 @@
 import mongoose, { Schema, Document } from 'mongoose';
-import type { QuizStatus, Question } from '@classquiz/shared';
+import type { QuizStatus, Question, QuizSettings } from '@classquiz/shared';
 
 export interface IQuiz extends Document {
   title: string;
   description?: string;
   subject?: string;
+  instructions?: string;
   coverImageUrl?: string;
   creatorId: mongoose.Types.ObjectId;
   status: QuizStatus;
   questions: Question[];
   totalQuestions: number;
   totalDurationSeconds: number;
+  settings: QuizSettings;
+  scheduledAt?: Date | null;
+  scheduledTimezone?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,11 +29,14 @@ const QuestionOptionSchema = new Schema(
 
 const QuestionSchema = new Schema(
   {
-    id: { type: String, required: true },
+    id: {
+      type: String,
+      default: () => new mongoose.Types.ObjectId().toString(),
+    },
     order: { type: Number, required: true },
     text: { type: String, required: true, trim: true },
     imageUrl: { type: String, default: '' },
-    durationSeconds: { type: Number, required: true },
+    durationSeconds: { type: Number, required: true, default: 30 },
     options: {
       type: [QuestionOptionSchema],
       validate: [
@@ -40,6 +47,18 @@ const QuestionSchema = new Schema(
     },
     correctOptionId: { type: String, required: true },
     explanation: { type: String, default: '' },
+  },
+  { _id: false }
+);
+
+const QuizSettingsMongooseSchema = new Schema(
+  {
+    defaultDurationSeconds: { type: Number, default: 30 },
+    randomizeQuestions: { type: Boolean, default: false },
+    randomizeAnswers: { type: Boolean, default: false },
+    showLeaderboard: { type: Boolean, default: true },
+    leaderboardDurationSeconds: { type: Number, default: 6 },
+    maxParticipants: { type: Number, default: 60 },
   },
   { _id: false }
 );
@@ -59,6 +78,11 @@ const QuizSchema = new Schema<IQuiz>(
     },
     subject: {
       type: String,
+      default: 'General',
+      trim: true,
+    },
+    instructions: {
+      type: String,
       default: '',
       trim: true,
     },
@@ -74,7 +98,7 @@ const QuizSchema = new Schema<IQuiz>(
     },
     status: {
       type: String,
-      enum: ['draft', 'published'],
+      enum: ['draft', 'published', 'scheduled'],
       default: 'draft',
       index: true,
     },
@@ -90,12 +114,46 @@ const QuizSchema = new Schema<IQuiz>(
       type: Number,
       default: 0,
     },
+    settings: {
+      type: QuizSettingsMongooseSchema,
+      default: () => ({
+        defaultDurationSeconds: 30,
+        randomizeQuestions: false,
+        randomizeAnswers: false,
+        showLeaderboard: true,
+        leaderboardDurationSeconds: 6,
+        maxParticipants: 60,
+      }),
+    },
+    scheduledAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    scheduledTimezone: {
+      type: String,
+      default: 'Asia/Kolkata',
+    },
   },
   {
     timestamps: true,
   }
 );
 
+// Pre-save calculation
+QuizSchema.pre('save', function () {
+  if (this.questions) {
+    this.totalQuestions = this.questions.length;
+    this.totalDurationSeconds = this.questions.reduce(
+      (sum, q) => sum + (q.durationSeconds || 30),
+      0
+    );
+  }
+});
+
 QuizSchema.index({ creatorId: 1, updatedAt: -1 });
+QuizSchema.index({ creatorId: 1, status: 1 });
+QuizSchema.index({ creatorId: 1, subject: 1 });
+QuizSchema.index({ creatorId: 1, createdAt: -1 });
 
 export const Quiz = mongoose.model<IQuiz>('Quiz', QuizSchema);

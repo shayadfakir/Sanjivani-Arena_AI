@@ -2,7 +2,42 @@
 
 All notable changes to the ClassQuiz project will be documented in this file.
 
-## [0.2.0] - 2026-11-21
+## [0.8.0] - 2026-11-22
+
+### Phase 8: Analytics, Reports & Performance Dashboard (Verified)
+- **Summary**: Implemented Teacher Analytics Dashboard with aggregate telemetry cards, 5 interactive SVG charts, question difficulty analysis, easiest/hardest question badges, student performance reporting, student privacy guards, dedicated student learning dashboard, question review modal, CSV export engine with CSV formula injection protection, and 50-simultaneous-student concurrency load testing.
+- **Files Created/Modified**:
+  - `packages/shared/src/types/result.ts`: Added DTOs for `TeacherAnalyticsResponse`, `QuizDetailedReport`, `StudentPerformanceReport`, `StudentDashboardStats`, `StudentQuizSessionDetail`.
+  - `packages/shared/src/schemas/analytics.schema.ts`: Zod validation schemas for query filters (`TeacherAnalyticsFilterSchema`, `StudentHistoryQuerySchema`, `ExportReportTypeSchema`).
+  - `apps/api/src/models/LiveSession.ts`: Added query optimization indexes for `teacherId + endedAt`, `participants.studentId + state + endedAt`, and `quizId + state`.
+  - `apps/api/src/models/Submission.ts`: Added compound indexes for `sessionId + questionIndex` and `studentId + createdAt`.
+  - `apps/api/src/models/Quiz.ts`: Added indexes for `creatorId + subject` and `creatorId + createdAt`.
+  - `apps/api/src/services/analytics.service.ts`: Complete analytics aggregation, time-series, score brackets, easiest/hardest question detection, student quiz history, and CSV export with formula injection protection (`escapeCSVCell`).
+  - `apps/api/src/controllers/analytics.controller.ts`: Controllers for overview, quiz report, student report, personal dashboard, history, and CSV export.
+  - `apps/api/src/routes/analytics.ts`: REST routes with RBAC enforcement (`requireTeacher`, `requireStudent`).
+  - `apps/api/src/server.ts`: Mounted `/api/analytics`.
+  - `apps/web/src/api/analytics.ts`: Frontend API client for analytics and streaming CSV downloads.
+  - `apps/web/src/components/TeacherAnalyticsView.tsx`: Full-screen SaaS analytics dashboard with 6 overview cards, 5 SVG charts, filter bar, and completed sessions table.
+  - `apps/web/src/components/QuizReportModal.tsx`: Detailed modal report with easiest/hardest question badges, question analysis table, and CSV download buttons.
+  - `apps/web/src/components/StudentPerformanceModal.tsx`: Authorized teacher drilldown into individual student multi-quiz history.
+  - `apps/web/src/components/StudentDashboardView.tsx`: Personal student dashboard with accuracy trends, badges, paginated quiz history, and question review modal.
+  - `apps/web/src/components/Navbar.tsx`: Added role-specific navigation pills for "Quizzes", "Analytics & Reports", "My Dashboard", "Join Live Quiz".
+  - `apps/web/src/App.tsx`: Role-based route view routing and state transitions.
+  - `apps/api/tests/analytics.test.ts`: 13 integration tests verifying exact metrics, date/quiz/subject filters, easiest/hardest question detection, RBAC, student privacy, and CSV injection neutralization.
+  - `apps/api/tests/load_50_students.test.ts`: 4 concurrency integration tests verifying 50 simultaneous student submissions in 390ms, idempotency, unique compound index, and 50-student CSV export.
+- **Test Evidence**:
+  - 52/52 integration tests passing across monorepo.
+  - 0 errors in TypeScript typechecking across all packages.
+  - Production build compiled successfully (`dist/assets/index-RvttUQYk.js`).
+  - `npm audit`: 0 vulnerabilities.
+- **Completion Percentage**: 36% → **85%**.
+
+---
+
+## [0.7.0] - 2026-11-22
+
+### Phases 3–7: Quiz Management, Live Room Lifecycle & Real-Time Engine (Verified)
+- **Summary**: Implemented Teacher Quiz CRUD, builder, reordering, duplicate, Asia/Kolkata scheduling, 6-character room codes, projector display token, full-screen projector view, color-only student mobile interface, server-authoritative timers, proportional speed scoring (70 base + 30 speed bonus), atomic CoinLedger transactions, live Top 10 leaderboard, and deterministic tie-breaking.
 
 ### Phase 2: Database, Authentication & Role Permissions (Verified)
 - **Summary**: Implemented Mongoose models, Argon2id password hashing, JWT access/refresh token rotation, database token invalidation on logout, role-based access control, fixed high-severity Zod vulnerability, and added 13 integration tests.

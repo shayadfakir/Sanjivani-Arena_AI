@@ -15,4 +15,5 @@ export * from './types/result.js';
 export * from './schemas/auth.schema.js';
 export * from './schemas/quiz.schema.js';
 export * from './schemas/session.schema.js';
+export * from './schemas/analytics.schema.js';
 export * from './schemas/env.schema.js';

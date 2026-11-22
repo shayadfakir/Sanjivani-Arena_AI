@@ -71,3 +71,12 @@ npm test
 # 50-Student Load Test (Phase 9)
 npm run test:load --workspace=@classquiz/api
 ```
+
+
+### Level 5: Analytics, Telemetry & CSV Formula Injection Tests
+- **Metrics Accuracy:** Total quizzes created, completed, unique student counts, average score, and accuracy % computed against actual MongoDB records.
+- **Date & Scope Filtering:** Verification of `7d`, `30d`, `90d`, `custom`, `quizId`, and `subject` filters.
+- **Question Difficulty Tagging:** Automatic detection of easiest (highest accuracy) and hardest (lowest accuracy) questions.
+- **CSV Formula Injection:** Injection payloads (e.g., `=cmd|' /C calc'!A0`, `+12345`, `@SUM(A1:A10)`) are strictly neutralized with leading single quote `'`.
+- **RBAC & Privacy:** Rejection of unauthorized cross-teacher or cross-student access attempts with 403 Forbidden or 404 Not Found.
+- **Empty & Edge Datasets:** Verification that zero participants or zero submissions yield 0% rather than `NaN` or division-by-zero errors.

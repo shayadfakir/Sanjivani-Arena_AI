@@ -6,6 +6,10 @@ import { Server as SocketIOServer } from 'socket.io';
 import type { ClientToServerEvents, ServerToClientEvents, ServerEnv } from '@classquiz/shared';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
+import { quizRouter } from './routes/quiz.js';
+import { sessionRouter } from './routes/session.js';
+import { analyticsRouter } from './routes/analytics.js';
+import { initSocket } from './socket/index.js';
 import { logger } from './config/logger.js';
 
 export interface AppInstance {
@@ -49,9 +53,15 @@ export function createApp(env: ServerEnv): AppInstance {
     maxHttpBufferSize: 1e6, // 1MB
   });
 
+  // Initialize WebSockets
+  initSocket(io as any);
+
   // Attach Routes
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/quizzes', quizRouter);
+  app.use('/api/sessions', sessionRouter);
+  app.use('/api/analytics', analyticsRouter);
 
   // 404 Handler
   app.use((req: Request, res: Response) => {

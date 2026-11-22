@@ -48,7 +48,7 @@ export function calculateQuestionScore(params: {
     const clampedResponseMs = Math.max(0, Math.min(responseTimeMs, totalDurationMs));
     // Linear decay from 1.0 (at 0ms) to 0.0 (at deadline)
     const timeFractionRemaining = (totalDurationMs - clampedResponseMs) / totalDurationMs;
-    speedBonus = Math.round(SCORING_RULES.MAX_SPEED_BONUS * timeFractionRemaining);
+    speedBonus = Math.floor(SCORING_RULES.MAX_SPEED_BONUS * timeFractionRemaining);
   }
 
   const totalPoints = basePoints + speedBonus;

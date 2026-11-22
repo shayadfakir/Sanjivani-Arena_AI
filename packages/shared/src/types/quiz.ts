@@ -16,13 +16,23 @@ export interface Question {
   explanation?: string;
 }
 
-export type QuizStatus = 'draft' | 'published';
+export type QuizStatus = 'draft' | 'published' | 'scheduled';
+
+export interface QuizSettings {
+  defaultDurationSeconds: number;
+  randomizeQuestions: boolean;
+  randomizeAnswers: boolean;
+  showLeaderboard: boolean;
+  leaderboardDurationSeconds: number;
+  maxParticipants: number;
+}
 
 export interface Quiz {
   id: string;
   title: string;
   description?: string;
   subject?: string;
+  instructions?: string;
   coverImageUrl?: string;
   creatorId: string;
   creatorName?: string;
@@ -30,6 +40,9 @@ export interface Quiz {
   questions: Question[];
   totalQuestions: number;
   totalDurationSeconds: number;
+  settings: QuizSettings;
+  scheduledAt?: string | null;
+  scheduledTimezone?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,10 +52,14 @@ export interface QuizSummary {
   title: string;
   description?: string;
   subject?: string;
+  instructions?: string;
   creatorId: string;
   status: QuizStatus;
   questionCount: number;
   totalDurationSeconds: number;
+  settings?: QuizSettings;
+  scheduledAt?: string | null;
+  scheduledTimezone?: string;
   createdAt: string;
   updatedAt: string;
 }

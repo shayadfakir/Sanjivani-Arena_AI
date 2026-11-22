@@ -1,40 +1,66 @@
 import { AnswerColor } from '../constants/colors.js';
-import { SessionState } from './session.js';
+import {
+  SessionState,
+  SessionParticipant,
+  ProjectorQuestionDTO,
+  StudentQuestionDTO,
+} from './session.js';
 
 export interface LeaderboardItem {
   rank: number;
+  previousRank?: number;
+  rankDelta?: number; // >0 climbed up, <0 dropped down, 0 unchanged
   studentId: string;
   displayName: string;
   questionPoints: number;
   totalPoints: number;
   coins: number;
   streak: number;
+  correctAnswersCount: number;
+  accuracyPercentage: number;
+  averageResponseTimeMs: number;
   isCurrentUser?: boolean;
 }
 
 // Client -> Server Events
 export interface ClientToServerEvents {
+  // Phase 4 Session Lifecycle Events
   'session:join': (
     payload: {
-      sessionId?: string;
-      roomCode?: string;
-      role: 'teacher' | 'student' | 'projector';
-      token?: string;
+      roomCode: string;
       displayName?: string;
     },
-    callback?: (response: { success: boolean; error?: string; state?: any }) => void
+    callback?: (response: { success: boolean; error?: string; session?: any }) => void
   ) => void;
 
   'session:leave': (payload: { sessionId: string }) => void;
   'session:request-state': (payload: { sessionId: string }) => void;
 
-  // Teacher Control Events
-  'teacher:quiz-start': (payload: { sessionId: string }) => void;
+  'session:teacher-start': (
+    payload: { sessionId: string },
+    callback?: (response: { success: boolean; error?: string }) => void
+  ) => void;
+
+  'session:pause': (
+    payload: { sessionId: string },
+    callback?: (response: { success: boolean; error?: string }) => void
+  ) => void;
+
+  'session:resume': (
+    payload: { sessionId: string },
+    callback?: (response: { success: boolean; error?: string }) => void
+  ) => void;
+
+  'session:end': (
+    payload: { sessionId: string },
+    callback?: (response: { success: boolean; error?: string }) => void
+  ) => void;
+
+  // Teacher Question Control Events
   'teacher:question-start': (payload: { sessionId: string; questionIndex: number }) => void;
   'teacher:question-close': (payload: { sessionId: string; questionIndex: number }) => void;
   'teacher:next-question': (payload: { sessionId: string }) => void;
   'teacher:show-leaderboard': (payload: { sessionId: string }) => void;
-  'teacher:quiz-end': (payload: { sessionId: string }) => void;
 
   // Student Actions
   'student:answer-submit': (
@@ -45,11 +71,40 @@ export interface ClientToServerEvents {
     },
     callback?: (response: { success: boolean; error?: string }) => void
   ) => void;
+
+  'answer:submit': (
+    payload: {
+      sessionId: string;
+      questionIndex: number;
+      color: AnswerColor;
+    },
+    callback?: (response: { success: boolean; error?: string }) => void
+  ) => void;
+
+  'question:next': (payload: { sessionId: string }) => void;
 }
 
 // Server -> Client Events
 export interface ServerToClientEvents {
-  // Session lifecycle
+  // Phase 4 Session lifecycle
+  'session:joined': (data: {
+    sessionId: string;
+    roomCode: string;
+    state: SessionState;
+    studentName: string;
+    quizTitle: string;
+    totalQuestions: number;
+  }) => void;
+
+  'session:participant-count': (data: { totalParticipants: number; activeParticipants: number }) => void;
+  'session:participant-status': (data: { studentId: string; displayName: string; isOnline: boolean }) => void;
+  'session:participants-list': (data: { participants: Array<{ studentId: string; displayName: string; isOnline: boolean }> }) => void;
+
+  'session:started': (data: { sessionId: string; state: SessionState }) => void;
+  'session:paused': (data: { sessionId: string; state: SessionState }) => void;
+  'session:resumed': (data: { sessionId: string; state: SessionState }) => void;
+  'session:ended': (data: { sessionId: string; state: SessionState }) => void;
+
   'session:state': (state: {
     sessionId: string;
     roomCode: string;
@@ -57,36 +112,46 @@ export interface ServerToClientEvents {
     currentQuestionIndex: number;
     totalQuestions: number;
     participantsCount: number;
+    activeParticipantsCount: number;
+    quizTitle: string;
     currentQuestionStartedAt?: string;
     currentQuestionEndsAt?: string;
   }) => void;
 
-  'session:participant-joined': (data: { studentId: string; displayName: string; totalParticipants: number }) => void;
-  'session:participant-left': (data: { studentId: string; totalParticipants: number }) => void;
-  'session:participant-count': (data: { totalParticipants: number; activeParticipants: number }) => void;
   'session:error': (data: { code: string; message: string }) => void;
 
-  // Projector specific (shows full question + option text, NO answer)
-  'question:projector': (data: {
+  // Projector specific
+  'question:projector': (data: ProjectorQuestionDTO) => void;
+
+  // Student specific
+  'question:student': (data: StudentQuestionDTO) => void;
+
+  // Phase 6 Engine Events
+  'question:started': (data: {
     questionIndex: number;
     totalQuestions: number;
-    questionText: string;
-    imageUrl?: string;
     durationSeconds: number;
     endsAt: string;
-    options: Array<{
-      color: AnswerColor;
-      text: string;
-    }>;
   }) => void;
 
-  // Student specific (NO question text, NO option text, NO answer)
-  'question:student': (data: {
+  'question:timer-sync': (data: {
     questionIndex: number;
-    totalQuestions: number;
-    durationSeconds: number;
+    remainingSeconds: number;
+    serverTime: string;
     endsAt: string;
-    availableColors: AnswerColor[];
+    isPaused: boolean;
+  }) => void;
+
+  'question:paused': (data: {
+    questionIndex: number;
+    remainingSeconds: number;
+    pausedAt: string;
+  }) => void;
+
+  'question:resumed': (data: {
+    questionIndex: number;
+    remainingSeconds: number;
+    newEndsAt: string;
   }) => void;
 
   // Answer confirmation to student
@@ -96,8 +161,13 @@ export interface ServerToClientEvents {
     submittedAt: string;
   }) => void;
 
+  'answer:rejected': (data: {
+    questionIndex: number;
+    reason: string;
+  }) => void;
+
   // Answering closed
-  'question:locked': (data: { questionIndex: number }) => void;
+  'question:locked': (data: { questionIndex: number; totalSubmissions?: number }) => void;
 
   // Answer reveal
   'question:reveal': (data: {
@@ -108,7 +178,15 @@ export interface ServerToClientEvents {
     distribution: Record<AnswerColor, number> & { unanswered: number };
   }) => void;
 
-  // Live answer count (for projector/teacher progress bar)
+  'question:revealed': (data: {
+    questionIndex: number;
+    correctColor: AnswerColor;
+    correctOptionText: string;
+    explanation?: string;
+    distribution: Record<AnswerColor, number> & { unanswered: number };
+  }) => void;
+
+  // Live answer count
   'question:progress': (data: { answeredCount: number; totalParticipants: number }) => void;
 
   // Student private score result
@@ -121,14 +199,74 @@ export interface ServerToClientEvents {
     streak: number;
   }) => void;
 
+  'student:result': (data: {
+    isCorrect: boolean;
+    basePoints: number;
+    speedBonus: number;
+    totalPoints: number;
+    currentRank: number;
+    rankDelta: number;
+    streak: number;
+    totalCoins: number;
+  }) => void;
+
+  'score:updated': (data: {
+    studentId: string;
+    questionIndex: number;
+    pointsEarned: number;
+    totalScore: number;
+  }) => void;
+
+  'coin:credited': (data: {
+    studentId: string;
+    amount: number;
+    totalCoins: number;
+    reason: string;
+  }) => void;
+
   // Leaderboard broadcast
   'leaderboard:update': (data: {
     questionIndex: number;
     topParticipants: LeaderboardItem[];
   }) => void;
 
+  'leaderboard:updated': (data: {
+    questionIndex: number;
+    topParticipants: LeaderboardItem[];
+    totalSubmissions?: number;
+    correctCount?: number;
+    averageResponseTimeMs?: number;
+  }) => void;
+
   // Quiz end
   'quiz:completed': (data: {
+    sessionId: string;
+    podium: Array<{
+      rank: 1 | 2 | 3;
+      studentId: string;
+      displayName: string;
+      totalPoints: number;
+      coins: number;
+    }>;
+    totalParticipants: number;
+    classAverageScore: number;
+  }) => void;
+
+  'leaderboard:final': (data: {
+    sessionId: string;
+    podium: Array<{
+      rank: 1 | 2 | 3;
+      studentId: string;
+      displayName: string;
+      totalPoints: number;
+      coins: number;
+    }>;
+    rankings: LeaderboardItem[];
+    totalParticipants: number;
+    classAverageScore: number;
+  }) => void;
+
+  'session:completed': (data: {
     sessionId: string;
     podium: Array<{
       rank: 1 | 2 | 3;
