@@ -23,6 +23,15 @@ export function createApp(env: ServerEnv): AppInstance {
   const app = express();
   const httpServer = http.createServer(app);
 
+  const configuredOrigins = env.CLIENT_URL
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const allowedOrigins = Array.from(
+    new Set([...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173'])
+  );
+
   // Security Middlewares
   app.use(
     helmet({
@@ -32,7 +41,7 @@ export function createApp(env: ServerEnv): AppInstance {
 
   app.use(
     cors({
-      origin: [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin: allowedOrigins,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
@@ -46,7 +55,7 @@ export function createApp(env: ServerEnv): AppInstance {
   // Socket.IO Setup
   const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(httpServer, {
     cors: {
-      origin: [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin: allowedOrigins,
       methods: ['GET', 'POST'],
       credentials: true,
     },

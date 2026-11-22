@@ -4,7 +4,7 @@ export const ServerEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
   HOST: z.string().default('0.0.0.0'),
-  CLIENT_URL: z.string().url().default('http://localhost:5173'),
+  CLIENT_URL: z.string().default('http://localhost:5173'),
   MONGODB_URI: z.string().min(10, { message: 'MONGODB_URI must be a valid connection string' }),
   JWT_SECRET: z.string().min(16, { message: 'JWT_SECRET must be at least 16 characters' }),
   JWT_EXPIRES_IN: z.string().default('1d'),

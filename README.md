@@ -78,7 +78,27 @@ npm run build
 # Start development servers
 npm run dev:api    # Starts API on http://localhost:5000
 npm run dev:web    # Starts Web on http://localhost:5173
+
+# Database backup and restore utilities
+node scripts/backup-db.mjs
+node scripts/restore-db.mjs ./backups/backup-<TIMESTAMP>
 ```
+
+---
+
+## Production Deployment & Operations
+
+ClassQuiz is designed for zero-cost deployment on free-tier services:
+- **Frontend**: [Cloudflare Pages](file:///docs/DEPLOYMENT.md#4-frontend-deployment-cloudflare-pages) (Unlimited bandwidth, edge CDN, SPA routing)
+- **Backend API & WebSockets**: [Render.com / Fly.io / OCI Always Free VM](file:///docs/DEPLOYMENT.md#5-backend-deployment-persistent-nodejs) (Persistent Node.js process)
+- **Database**: [MongoDB Atlas M0](file:///docs/DEPLOYMENT.md#2-database-setup-mongodb-atlas-m0-free-tier) (512 MB free tier)
+- **Optional Custom Domain**: Full support for `.in` or `.com` custom domains with free automatic SSL.
+
+See the complete deployment, operations, and troubleshooting runbooks:
+- [Production Deployment Guide](file:///docs/DEPLOYMENT.md)
+- [Production Launch Checklist](file:///docs/PRODUCTION_CHECKLIST.md)
+- [Production End-to-End Test Report](file:///docs/PRODUCTION_TEST_REPORT.md)
+- [Operations & Classroom Maintenance Guide](file:///docs/MAINTENANCE_GUIDE.md)
 
 ---
 
@@ -90,6 +110,9 @@ npm run dev:web    # Starts Web on http://localhost:5173
 - [Phase 9 Load Testing & Benchmarking Report](file:///docs/PHASE_9_LOAD_TEST_REPORT.md)
 - [Comprehensive Test Plan](file:///docs/TEST_PLAN.md)
 - [Production Deployment Guide](file:///docs/DEPLOYMENT.md)
+- [Production Launch Checklist](file:///docs/PRODUCTION_CHECKLIST.md)
+- [Production End-to-End Test Report](file:///docs/PRODUCTION_TEST_REPORT.md)
+- [Operations & Maintenance Guide](file:///docs/MAINTENANCE_GUIDE.md)
 - [Living Project Status & Completion Tracker](file:///PROJECT_STATUS.md)
 - [Architecture Decisions Log](file:///DECISIONS.md)
 - [Changelog](file:///CHANGELOG.md)

@@ -1,0 +1,57 @@
+# ========================================================
+# ClassQuiz — Production Docker Compose Deployment
+# ========================================================
+version: '3.8'
+
+services:
+  # ClassQuiz Real-Time Node.js & Socket.IO API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: classquiz-api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-5000}:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      HOST: 0.0.0.0
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/classquiz}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET}
+      REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN:-7d}
+      PROJECTOR_SECRET: ${PROJECTOR_SECRET}
+      DEFAULT_ROOM_CAPACITY: ${DEFAULT_ROOM_CAPACITY:-60}
+      MAX_ROOM_CAPACITY: ${MAX_ROOM_CAPACITY:-100}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # MongoDB Production Database (used if not connecting to MongoDB Atlas M0)
+  mongo:
+    image: mongo:7.0
+    container_name: classquiz-mongo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017" # Bound to localhost only for security
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  mongo-data:
+    name: classquiz-mongo-data

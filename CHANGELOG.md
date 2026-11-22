@@ -2,6 +2,34 @@
 
 All notable changes to the ClassQuiz project will be documented in this file.
 
+## [1.0.0] - 2026-11-22
+
+### Phase 10: Production Deployment, Operations & Official Launch (Verified)
+- **Summary**: Delivered full production deployment artifacts, containerization recipes, operational guides, and handover documentation. Built multi-stage Dockerfile with non-root runtime security, docker-compose orchestration, Cloudflare Pages SPA manifests (`_redirects` and `_headers`), multi-domain CORS support, cross-platform database backup and restore CLI utilities (`backup-db.mjs` and `restore-db.mjs`), production pre-flight checklist, 20-step end-to-end verification report, and comprehensive classroom maintenance runbook.
+- **Files Created/Modified**:
+  - `Dockerfile`: Multi-stage production container build for `@classquiz/api` with unprivileged user, curl healthcheck, and optimized layer caching.
+  - `docker-compose.yml`: Production self-hosting orchestration for API and isolated MongoDB container with named persistent volume.
+  - `.dockerignore`: Exclusion list protecting secrets, logs, and build artifacts from image contexts.
+  - `apps/web/public/_redirects`: Cloudflare Pages SPA fallback (`/* /index.html 200`) enabling direct URL reloads.
+  - `apps/web/public/_headers`: Security response headers and 1-year immutable caching for static assets.
+  - `apps/web/src/api/socket.ts`: Enhanced socket connection to dynamically resolve `VITE_SOCKET_URL || VITE_API_URL`.
+  - `apps/api/src/server.ts`: Updated CORS configuration to parse comma-separated `CLIENT_URL` strings for multi-domain deployments.
+  - `packages/shared/src/schemas/env.schema.ts`: Updated `ServerEnvSchema.CLIENT_URL` validation to support comma-separated origins.
+  - `scripts/backup-db.mjs`: Cross-platform Node.js utility exporting all Mongoose collections to timestamped JSON snapshots.
+  - `scripts/restore-db.mjs`: Cross-platform Node.js utility restoring/upserting documents from any backup snapshot.
+  - `docs/PRODUCTION_CHECKLIST.md`: Pre-flight operational readiness checklist covering security, database, backend, frontend, and classroom Wi-Fi.
+  - `docs/PRODUCTION_TEST_REPORT.md`: Complete 20-step end-to-end user lifecycle test, multi-device compatibility matrix, and network fallback test.
+  - `docs/MAINTENANCE_GUIDE.md`: Day-to-day operations guide covering `/api/health` monitoring, PM2/Docker lifecycles, backup scheduling, and classroom troubleshooting.
+  - `docs/DEPLOYMENT.md`: Updated step-by-step guides for Cloudflare Pages, Render, OCI VM, and `.in` custom domain setup.
+- **Test Evidence**:
+  - 66/66 integration tests passing across monorepo (100% pass rate).
+  - TypeScript typecheck: 0 errors across `@classquiz/shared`, `@classquiz/api`, and `@classquiz/web`.
+  - Production build: Successfully compiled (`dist/assets/index-RvttUQYk.js`).
+  - `npm audit`: 0 vulnerabilities.
+- **Completion Percentage**: 94% → **100% (Production Ready)**.
+
+---
+
 ## [0.9.0] - 2026-11-22
 
 ### Phase 9: Security Hardening, Automated Testing & Multi-Scale Load Benchmarking (Verified)

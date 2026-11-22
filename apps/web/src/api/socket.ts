@@ -5,7 +5,7 @@ import { env } from '../config/env';
 export type TypedSocketClient = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export function createQuizSocket(token: string): TypedSocketClient {
-  return io(env.VITE_API_URL, {
+  return io(env.VITE_SOCKET_URL || env.VITE_API_URL, {
     auth: {
       token,
     },
