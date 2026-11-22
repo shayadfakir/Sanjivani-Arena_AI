@@ -129,7 +129,18 @@ export async function getSession(
       return;
     }
 
+    const isHostTeacher = Boolean(req.user?.sub && session.teacherId.toString() === req.user.sub);
+    const isAuthorizedProjector = Boolean(req.projector?.sessionId === session._id.toString());
+    const isPrivileged = isHostTeacher || isAuthorizedProjector;
+
     const activeParticipants = (session.participants || []).filter((p) => p.isOnline).length;
+    const sanitizedParticipants = isPrivileged
+      ? session.participants
+      : (session.participants || []).map((p) => ({
+          studentId: p.studentId.toString(),
+          displayName: p.displayName,
+          isOnline: p.isOnline,
+        }));
 
     res.status(200).json({
       session: {
@@ -142,10 +153,10 @@ export async function getSession(
         currentQuestionIndex: session.currentQuestionIndex,
         totalQuestions: session.totalQuestions,
         settings: session.settings,
-        displayToken: session.displayToken,
+        ...(isPrivileged ? { displayToken: session.displayToken } : {}),
         participantsCount: session.participants?.length || 0,
         activeParticipantsCount: activeParticipants,
-        participants: session.participants || [],
+        participants: sanitizedParticipants,
         createdAt: session.createdAt.toISOString(),
       },
     });

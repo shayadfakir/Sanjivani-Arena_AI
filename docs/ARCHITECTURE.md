@@ -143,3 +143,16 @@ ClassQuiz implements an authoritative, linear-decay speed scoring model:
 3. **Role & Tenant Isolation:**
    - Teachers can only view sessions they conducted and students who attended their sessions.
    - Students can only view their own performance trends and question review history.
+
+## 7. Security, Rate Limiting & Abuse Prevention Architecture
+
+1. **NoSQL Injection Neutralization (`mongoSanitize`):**
+   - Recursively traverses `req.body`, `req.query`, and `req.params`, removing or blocking any key that begins with `$` or contains `.`.
+2. **Rate Limiting Middleware:**
+   - **Authentication Sliding-Window Limiter:** 20 requests per 15-minute window per IP targeting `/api/auth/login` and `/api/auth/register`.
+   - **General REST API Limiter:** 600 requests per 15-minute window per IP across all endpoints.
+   - **Socket.IO Handshake Limiter:** Maximum 120 handshakes per minute per IP to prevent connection flooding.
+3. **Socket Submission Debouncing:**
+   - Rapid answer submissions per socket are debounced (250ms threshold), neutralizing replay scripts and multi-click race conditions.
+4. **Session Privacy & Display Token Isolation:**
+   - Sensitive display tokens and internal socket IDs are strictly stripped from student-facing session queries (`GET /api/sessions/:id`). Only the session owner teacher or display bearer token can access the classroom projector view.

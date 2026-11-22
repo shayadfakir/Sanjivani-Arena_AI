@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { register, login, refresh, logout, getMe } from '../controllers/auth.controller.js';
 import { validateBody } from '../middleware/validate.js';
 import { requireAuth, requireTeacher, requireStudent } from '../middleware/auth.js';
+import { authRateLimiter } from '../middleware/security.js';
 import { RegisterSchema, LoginSchema, RefreshTokenSchema } from '@classquiz/shared';
 
 export const authRouter = Router();
 
-authRouter.post('/register', validateBody(RegisterSchema), register);
-authRouter.post('/login', validateBody(LoginSchema), login);
+authRouter.post('/register', authRateLimiter, validateBody(RegisterSchema), register);
+authRouter.post('/login', authRateLimiter, validateBody(LoginSchema), login);
 authRouter.post('/refresh', validateBody(RefreshTokenSchema), refresh);
 authRouter.post('/logout', logout);
 authRouter.get('/me', requireAuth, getMe);

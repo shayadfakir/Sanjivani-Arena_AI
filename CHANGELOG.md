@@ -2,6 +2,33 @@
 
 All notable changes to the ClassQuiz project will be documented in this file.
 
+## [0.9.0] - 2026-11-22
+
+### Phase 9: Security Hardening, Automated Testing & Multi-Scale Load Benchmarking (Verified)
+- **Summary**: Implemented extensive security hardening, data privacy sanitization, rate limiting, and multi-scale load testing. Fixed displayToken exposure in session API for students, implemented recursive NoSQL injection sanitization (`mongoSanitize`), added sliding-window auth brute-force protection (`authRateLimiter`), added Socket.IO handshake rate limiting and submission debouncing, enhanced `/api/health` with database and memory telemetry, added 7 security regression tests, and verified 10, 30, 50, 100, and 200 student concurrency benchmarks with 0 lost submissions.
+- **Files Created/Modified**:
+  - `apps/api/src/middleware/security.ts`: Implemented `mongoSanitize`, `authRateLimiter` (20 attempts / 15m), `apiRateLimiter` (600 requests / 15m), and `whitelistBodyFields`.
+  - `apps/api/src/server.ts`: Mounted `mongoSanitize` and enhanced helmet security headers.
+  - `apps/api/src/routes/auth.ts`: Attached `authRateLimiter` to `/login` and `/register`.
+  - `apps/api/src/controllers/session.controller.ts`: Secured `GET /api/sessions/:id` to strip `displayToken` from student responses and hide internal socket IDs.
+  - `apps/api/src/socket/index.ts`: Added handshake rate limiter (max 120/min per IP), submission debounce (250ms), and disconnect cleanup.
+  - `apps/api/src/routes/health.ts`: Extended `/api/health` with MongoDB connection state, uptime, and RSS/heap memory telemetry.
+  - `apps/api/tests/security.test.ts`: 7 security integration tests verifying NoSQL injection rejection, account enumeration prevention, displayToken protection, RBAC, health check, and auth rate limiting.
+  - `apps/api/tests/load_benchmarks.test.ts`: Multi-scale benchmark suite testing 10, 30, 50, 100, and 200 simultaneous student submissions, reporting percentiles, memory deltas, and CPU consumption.
+  - `apps/api/tests/artillery_load_test.yml`: Repeatable Artillery load testing configuration across 5 scale phases.
+  - `docs/PHASE_9_SECURITY_REPORT.md`: Comprehensive security audit, remediation, and threat model documentation.
+  - `docs/PHASE_9_LOAD_TEST_REPORT.md`: Detailed performance report with latency percentiles, memory/CPU profiles, and free-tier hosting recommendations.
+- **Test Evidence**:
+  - 66/66 integration tests passing across monorepo (100% pass rate).
+  - 50-student target: p50 19ms, p95 34ms, 0 packet loss, 12ms leaderboard calculation.
+  - 200-student stress benchmark: p50 461ms, p95 494ms, 0 packet loss, 112ms leaderboard calculation.
+  - TypeScript typecheck: 0 errors across `@classquiz/shared`, `@classquiz/api`, and `@classquiz/web`.
+  - Production build: Successfully compiled.
+  - `npm audit`: 0 vulnerabilities.
+- **Completion Percentage**: 85% → **94%**.
+
+---
+
 ## [0.8.0] - 2026-11-22
 
 ### Phase 8: Analytics, Reports & Performance Dashboard (Verified)

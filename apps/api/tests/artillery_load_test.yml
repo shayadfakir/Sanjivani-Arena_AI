@@ -1,0 +1,49 @@
+config:
+  target: "http://127.0.0.1:5000"
+  phases:
+    # Phase A: Warm up with 10 students
+    - name: "Warmup - 10 students"
+      duration: 30
+      arrivalRate: 2
+      maxVusers: 10
+    # Phase B: Normal classroom load - 30 students
+    - name: "Classroom - 30 students"
+      duration: 60
+      arrivalRate: 5
+      maxVusers: 30
+    # Phase C: Full primary target - 50 students
+    - name: "Full Class - 50 students"
+      duration: 60
+      arrivalRate: 10
+      maxVusers: 50
+    # Phase D: Large lecture hall - 100 students
+    - name: "Lecture Hall - 100 students"
+      duration: 60
+      arrivalRate: 15
+      maxVusers: 100
+    # Phase E: Stress test - 200 students
+    - name: "Stress Peak - 200 students"
+      duration: 60
+      arrivalRate: 20
+      maxVusers: 200
+
+scenarios:
+  - name: "Student Session Flow"
+    flow:
+      - get:
+          url: "/api/health"
+      - post:
+          url: "/api/auth/register"
+          json:
+            email: "artillery_user_{{ $randomNumber(1000, 999999) }}@loadtest.edu"
+            password: "StudentPassword123!"
+            name: "Artillery Student {{ $randomNumber(1, 1000) }}"
+            role: "student"
+          capture:
+            - json: "$.tokens.accessToken"
+              as: "studentToken"
+      - get:
+          url: "/api/sessions/code/LOAD50"
+          headers:
+            Authorization: "Bearer {{ studentToken }}"
+      - think: 2

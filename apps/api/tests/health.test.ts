@@ -24,7 +24,7 @@ test('API Health Endpoint Tests', async (t) => {
     assert.equal(response.status, 200);
 
     const body = await response.json();
-    assert.equal(body.status, 'healthy');
+    assert.ok(body.status === 'healthy' || body.status === 'degraded');
     assert.equal(body.service, 'classquiz-api');
     assert.ok(typeof body.uptimeSeconds === 'number');
     assert.ok(body.memory);

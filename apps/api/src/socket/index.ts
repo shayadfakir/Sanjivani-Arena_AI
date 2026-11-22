@@ -37,6 +37,8 @@ const pausedRemainingMs = new Map<string, number>();
 
 // Rate limiter for room code attempts (sliding window: max 10 attempts per minute per socket)
 const attemptTracker = new Map<string, { count: number; firstAttempt: number }>();
+const handshakeTracker = new Map<string, { count: number; firstAttempt: number }>();
+const submissionDebounceTracker = new Map<string, number>();
 
 function isRateLimited(identifier: string): boolean {
   const now = Date.now();
@@ -55,6 +57,21 @@ function isRateLimited(identifier: string): boolean {
 
   record.count++;
   return record.count > 10;
+}
+
+function isHandshakeRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const record = handshakeTracker.get(ip);
+  if (!record) {
+    handshakeTracker.set(ip, { count: 1, firstAttempt: now });
+    return false;
+  }
+  if (now - record.firstAttempt > 60000) {
+    handshakeTracker.set(ip, { count: 1, firstAttempt: now });
+    return false;
+  }
+  record.count++;
+  return record.count > 120;
 }
 
 // -------------------------------------------------------------
@@ -439,6 +456,11 @@ export function initSocket(io: TypedServer): void {
   // 1. Authentication Middleware
   io.use((socket, next) => {
     try {
+      const clientIp = socket.handshake.address || socket.id;
+      if (isHandshakeRateLimited(clientIp)) {
+        return next(new Error('AUTHENTICATION_ERROR: Connection rate limit exceeded'));
+      }
+
       const token =
         (socket.handshake.auth?.token as string) ||
         (socket.handshake.query?.token as string) ||
@@ -907,6 +929,16 @@ export function initSocket(io: TypedServer): void {
           return;
         }
 
+        // Anti-flooding debounce: allow at most one answer submission per 250ms per socket
+        const nowMs = Date.now();
+        const lastAttempt = submissionDebounceTracker.get(socket.id) || 0;
+        if (nowMs - lastAttempt < 250) {
+          socket.emit('answer:rejected', { questionIndex: payload.questionIndex, reason: 'RATE_LIMITED' });
+          callback?.({ success: false, error: 'Submission rate limit exceeded. Please wait a moment.' });
+          return;
+        }
+        submissionDebounceTracker.set(socket.id, nowMs);
+
         const studentId = socket.data.user!.sub;
         const { sessionId, questionIndex, color } = payload;
 
@@ -1268,6 +1300,7 @@ export function initSocket(io: TypedServer): void {
     // 12. Disconnection Handler
     socket.on('disconnect', async () => {
       try {
+        submissionDebounceTracker.delete(socket.id);
         const { sessionId, user, role } = socket.data;
 
         if (role === 'student' && sessionId && user?.sub) {

@@ -9,6 +9,7 @@ import { authRouter } from './routes/auth.js';
 import { quizRouter } from './routes/quiz.js';
 import { sessionRouter } from './routes/session.js';
 import { analyticsRouter } from './routes/analytics.js';
+import { mongoSanitize } from './middleware/security.js';
 import { initSocket } from './socket/index.js';
 import { logger } from './config/logger.js';
 
@@ -40,6 +41,7 @@ export function createApp(env: ServerEnv): AppInstance {
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(mongoSanitize);
 
   // Socket.IO Setup
   const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(httpServer, {

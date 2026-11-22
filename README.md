@@ -66,6 +66,9 @@ npm install
 npm run typecheck
 npm test
 
+# Run multi-scale concurrency load benchmarks (10, 30, 50, 100, 200 students)
+npm run test:load --workspace=@classquiz/api
+
 # Security vulnerability audit
 npm audit
 
@@ -83,7 +86,9 @@ npm run dev:web    # Starts Web on http://localhost:5173
 
 - [System Architecture](file:///docs/ARCHITECTURE.md)
 - [Real-Time Socket Event Contract](file:///docs/SOCKET_EVENTS.md)
-- [Comprehensive Test Plan & 50-User Load Testing](file:///docs/TEST_PLAN.md)
+- [Phase 9 Security Hardening & Audit Report](file:///docs/PHASE_9_SECURITY_REPORT.md)
+- [Phase 9 Load Testing & Benchmarking Report](file:///docs/PHASE_9_LOAD_TEST_REPORT.md)
+- [Comprehensive Test Plan](file:///docs/TEST_PLAN.md)
 - [Production Deployment Guide](file:///docs/DEPLOYMENT.md)
 - [Living Project Status & Completion Tracker](file:///PROJECT_STATUS.md)
 - [Architecture Decisions Log](file:///DECISIONS.md)
