@@ -23,6 +23,7 @@ export interface QuizSettings {
   randomizeQuestions: boolean;
   randomizeAnswers: boolean;
   showLeaderboard: boolean;
+  showQuestionsOnStudentDevice: boolean;
   leaderboardDurationSeconds: number;
   maxParticipants: number;
 }

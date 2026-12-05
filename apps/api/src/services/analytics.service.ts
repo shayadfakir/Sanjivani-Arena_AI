@@ -417,6 +417,7 @@ export class AnalyticsService {
         rank: idx + 1,
         studentId: p.studentId.toString(),
         displayName: p.displayName,
+        prn: p.prn || '',
         totalPoints: p.totalScore,
         totalCoins: p.totalCoins,
         correctCount,
@@ -509,33 +510,57 @@ export class AnalyticsService {
     teacherId: string,
     studentId: string
   ): Promise<StudentPerformanceReport> {
-    const teacherObjId = new mongoose.Types.ObjectId(teacherId);
-    const studentObjId = new mongoose.Types.ObjectId(studentId);
-
-    // Verify student exists
-    const student = await User.findById(studentObjId).lean();
-    if (!student) {
+    if (!mongoose.Types.ObjectId.isValid(studentId)) {
       throw new Error('STUDENT_NOT_FOUND');
     }
 
-    // Teacher authorization check: Find all completed sessions by this teacher where this student participated
-    const sessions = await LiveSession.find({
-      teacherId: teacherObjId,
-      state: 'COMPLETED',
-      'participants.studentId': studentObjId,
-    })
-      .sort({ endedAt: -1 })
-      .lean();
+    const teacherObjId = new mongoose.Types.ObjectId(teacherId);
+    const studentObjId = new mongoose.Types.ObjectId(studentId);
 
-    if (sessions.length === 0) {
+    const [student, allTeacherSessions] = await Promise.all([
+      User.findById(studentObjId).lean(),
+      LiveSession.find({
+        teacherId: teacherObjId,
+        'participants.studentId': studentObjId,
+      })
+        .sort({ endedAt: -1, createdAt: -1 })
+        .lean(),
+    ]);
+
+    if (allTeacherSessions.length === 0) {
+      if (!student) {
+        throw new Error('STUDENT_NOT_FOUND');
+      }
       throw new Error('STUDENT_NOT_AUTHORIZED_FOR_TEACHER');
     }
 
+    const sessions = allTeacherSessions.filter((s) => s.state === 'COMPLETED');
+
+    // Derive participant metadata cleanly even for Fast Join guest students (not in User collection)
+    let fallbackName = 'Student';
+    let fallbackPrn = '';
+    for (const s of allTeacherSessions) {
+      const part = (s.participants || []).find((p) => p.studentId.toString() === studentId);
+      if (part) {
+        if (part.displayName) fallbackName = part.displayName;
+        if (part.prn) {
+          fallbackPrn = part.prn;
+          break;
+        }
+      }
+    }
+
+    const displayName = student?.name || fallbackName;
+    const emailOrPrn = student?.email || (fallbackPrn ? `PRN: ${fallbackPrn}` : 'Fast Join Participant');
+
     const sessionIds = sessions.map((s) => s._id);
-    const submissions = await Submission.find({
-      sessionId: { $in: sessionIds },
-      studentId: studentObjId,
-    }).lean();
+    const submissions =
+      sessionIds.length > 0
+        ? await Submission.find({
+            sessionId: { $in: sessionIds },
+            studentId: studentObjId,
+          }).lean()
+        : [];
 
     let totalPoints = 0;
     let totalCoins = 0;
@@ -586,8 +611,8 @@ export class AnalyticsService {
 
     return {
       studentId,
-      displayName: student.name,
-      email: student.email,
+      displayName,
+      email: emailOrPrn,
       totalQuizzes,
       totalPoints,
       totalCoins,
@@ -865,9 +890,47 @@ export class AnalyticsService {
     targetId: string // sessionId or studentId
   ): Promise<{ filename: string; content: string }> {
     if (type === 'summary') {
-      const report = await this.getQuizPerformanceReport(teacherId, targetId);
+      let effectiveSessionId = targetId;
+
+      // Handle 'overview' or 'latest' quick export from the main dashboard
+      if (targetId === 'overview' || targetId === 'latest') {
+        const latestSession = await LiveSession.findOne({ teacherId }).sort({ createdAt: -1 });
+        if (!latestSession) {
+          // Fallback: If no sessions have been conducted yet, generate a classroom roster / overview CSV
+          const students = await User.find({ role: 'student' }).sort({ coins: -1 }).limit(100);
+          const headers = [
+            'Student ID',
+            'Student Name',
+            'Email',
+            'Coins Earned',
+            'Total Score Estimate',
+            'Account Role',
+          ];
+          const rows: string[] = [headers.map(escapeCSVCell).join(',')];
+
+          for (const s of students) {
+            rows.push(
+              [
+                s._id.toString(),
+                s.name,
+                s.email,
+                s.coins || 0,
+                (s.coins || 0) * 10,
+                s.role,
+              ].map(escapeCSVCell).join(',')
+            );
+          }
+
+          const filename = `classquiz_classroom_roster_${new Date().toISOString().slice(0, 10)}.csv`;
+          return { filename, content: rows.join('\r\n') };
+        }
+        effectiveSessionId = latestSession._id.toString();
+      }
+
+      const report = await this.getQuizPerformanceReport(teacherId, effectiveSessionId);
       const headers = [
         'Final Rank',
+        'Roll No / PRN',
         'Student Name',
         'Total Points',
         'Coins Earned',
@@ -885,6 +948,7 @@ export class AnalyticsService {
         const incorrect = Math.max(0, totalQ - r.correctCount); // approximate or from detailed sub
         const row = [
           r.rank,
+          r.prn || 'N/A',
           r.displayName,
           r.totalPoints,
           r.totalCoins,
@@ -985,5 +1049,324 @@ export class AnalyticsService {
     }
 
     throw new Error('INVALID_EXPORT_TYPE');
+  }
+
+  /**
+   * 8. Teacher Dashboard Complete Live Data (for Reference Screenshot UI)
+   */
+  public static async getTeacherDashboardData(
+    teacherId: string,
+    range: '7d' | '30d' | '90d' = '7d'
+  ) {
+    const teacherObjId = new mongoose.Types.ObjectId(teacherId);
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    // 1. Total Quizzes & Delta
+    const totalQuizzes = await Quiz.countDocuments({ creatorId: teacherObjId });
+    const totalQuizzesDelta = await Quiz.countDocuments({
+      creatorId: teacherObjId,
+      createdAt: { $gte: sevenDaysAgo },
+    });
+
+    // 2. Sessions & Delta
+    const sessions = await LiveSession.find({ teacherId: teacherObjId }).lean();
+    const liveSessions = sessions.length;
+    const liveSessionsDelta = sessions.filter(
+      (s) => new Date(s.createdAt) >= sevenDaysAgo
+    ).length;
+
+    const sessionIds = sessions.map((s) => s._id);
+    const allSubmissions =
+      sessionIds.length > 0
+        ? await Submission.find({ sessionId: { $in: sessionIds } }).lean()
+        : [];
+
+    // 3. Students & Total Points across teacher's sessions
+    const uniqueStudentsSet = new Set<string>();
+    const recentStudentsSet = new Set<string>();
+    let totalPoints = 0;
+    let recentPoints = 0;
+
+    for (const session of sessions) {
+      for (const p of session.participants || []) {
+        uniqueStudentsSet.add(p.studentId.toString());
+        totalPoints += p.totalScore || 0;
+        if (p.joinedAt && new Date(p.joinedAt) >= sevenDaysAgo) {
+          recentStudentsSet.add(p.studentId.toString());
+          recentPoints += p.totalScore || 0;
+        }
+      }
+    }
+
+    const totalStudents = uniqueStudentsSet.size;
+    const totalStudentsDelta = recentStudentsSet.size;
+
+    const formatTimeAgo = (d: Date): string => {
+      const diffMin = Math.max(1, Math.round((now.getTime() - d.getTime()) / 60000));
+      if (diffMin < 60) return `${diffMin} min ago`;
+      const diffHours = Math.round(diffMin / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.round(diffHours / 24);
+      return `${diffDays}d ago`;
+    };
+
+    // 4. Real Recent Activities computed strictly from MongoDB
+    const recentActivity: Array<{
+      id: string;
+      type: string;
+      title: string;
+      description: string;
+      timeAgo: string;
+      badgeText: string;
+      badgeColor: 'emerald' | 'blue' | 'purple' | 'orange';
+      timestamp: string;
+    }> = [];
+
+    const recentCompletedSessions = sessions
+      .filter((s) => s.state === 'COMPLETED')
+      .sort(
+        (a, b) =>
+          new Date(b.endedAt || b.updatedAt).getTime() -
+          new Date(a.endedAt || a.updatedAt).getTime()
+      )
+      .slice(0, 3);
+
+    for (const s of recentCompletedSessions) {
+      const ended = s.endedAt ? new Date(s.endedAt) : new Date(s.updatedAt);
+      const sessSubs = allSubmissions.filter(
+        (sub) => sub.sessionId.toString() === s._id.toString()
+      );
+      const sessCorrect = sessSubs.filter((sub) => sub.isCorrect).length;
+      const accuracyPct =
+        sessSubs.length > 0 ? Math.round((sessCorrect / sessSubs.length) * 100) : 0;
+
+      recentActivity.push({
+        id: `sess_${s._id}`,
+        type: 'quiz_completed',
+        title: 'Quiz completed',
+        description: `Quiz completed: ${s.quizTitle || 'Classroom Quiz'}`,
+        timeAgo: formatTimeAgo(ended),
+        badgeText: `${accuracyPct}%`,
+        badgeColor: 'emerald',
+        timestamp: ended.toISOString(),
+      });
+    }
+
+    const activeRooms = sessions
+      .filter((s) => ['CREATED', 'WAITING', 'IN_PROGRESS', 'PAUSED'].includes(s.state))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 2);
+
+    for (const s of activeRooms) {
+      const created = new Date(s.createdAt);
+      recentActivity.push({
+        id: `active_${s._id}`,
+        type: 'student_joined',
+        title: 'Live classroom room',
+        description: `Room ${s.roomCode}: ${s.quizTitle}`,
+        timeAgo: formatTimeAgo(created),
+        badgeText: `${(s.participants || []).length} joined`,
+        badgeColor: 'blue',
+        timestamp: created.toISOString(),
+      });
+    }
+
+    const recentQuizzes = await Quiz.find({ creatorId: teacherObjId })
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .lean();
+
+    for (const q of recentQuizzes) {
+      const created = new Date(q.createdAt);
+      recentActivity.push({
+        id: `quiz_${q._id}`,
+        type: 'quiz_created',
+        title: 'Quiz created',
+        description: `Quiz created: ${q.title}`,
+        timeAgo: formatTimeAgo(created),
+        badgeText: `${q.questions?.length || 0} Qs`,
+        badgeColor: 'purple',
+        timestamp: created.toISOString(),
+      });
+    }
+
+    recentActivity.sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+    const topActivities = recentActivity.slice(0, 5);
+
+    // 5. Real Submission Accuracy Time-Series (7d, 30d, 90d)
+    const bucketCount = range === '7d' ? 7 : range === '30d' ? 6 : 6;
+    const daysPerBucket = range === '7d' ? 1 : range === '30d' ? 5 : 15;
+    const totalDays = bucketCount * daysPerBucket;
+
+    const weeklyPerformance: Array<{
+      day: string;
+      label: string;
+      accuracy: number;
+      submissions: number;
+      date: string;
+    }> = [];
+
+    for (let i = 0; i < bucketCount; i++) {
+      const daysBackEnd = (bucketCount - 1 - i) * daysPerBucket;
+      const daysBackStart = daysBackEnd + daysPerBucket;
+
+      const endDate = new Date(now.getTime() - daysBackEnd * 24 * 60 * 60 * 1000);
+      const startDate = new Date(now.getTime() - daysBackStart * 24 * 60 * 60 * 1000);
+
+      // Include submissions in [startDate, endDate]
+      const bucketSubs = allSubmissions.filter((sub) => {
+        const subTime = new Date(sub.submittedAt || sub.createdAt).getTime();
+        return subTime > startDate.getTime() && subTime <= endDate.getTime();
+      });
+
+      const correctInBucket = bucketSubs.filter((sub) => sub.isCorrect).length;
+      const accuracy =
+        bucketSubs.length > 0 ? Math.round((correctInBucket / bucketSubs.length) * 100) : 0;
+
+      const label =
+        range === '7d'
+          ? endDate.toLocaleDateString('en-US', {
+              weekday: 'short',
+              timeZone: 'Asia/Kolkata',
+            })
+          : endDate.toLocaleDateString('en-IN', {
+              month: 'short',
+              day: 'numeric',
+              timeZone: 'Asia/Kolkata',
+            });
+
+      weeklyPerformance.push({
+        day: label,
+        label,
+        accuracy,
+        submissions: bucketSubs.length,
+        date: endDate.toISOString().split('T')[0],
+      });
+    }
+
+    // 6. Top Performers across teacher's sessions
+    const studentAggregates: Record<
+      string,
+      { studentId: string; name: string; prn: string; points: number }
+    > = {};
+    for (const session of sessions) {
+      for (const p of session.participants || []) {
+        const sid = p.studentId.toString();
+        if (!studentAggregates[sid]) {
+          studentAggregates[sid] = {
+            studentId: sid,
+            name: p.displayName || 'Student',
+            prn: p.prn || '',
+            points: 0,
+          };
+        }
+        if (p.prn && !studentAggregates[sid].prn) {
+          studentAggregates[sid].prn = p.prn;
+        }
+        studentAggregates[sid].points += p.totalScore || 0;
+      }
+    }
+
+    const sortedStudents = Object.values(studentAggregates).sort((a, b) => b.points - a.points);
+    const topStudentsList = sortedStudents.slice(0, 3);
+    const maxPoints =
+      topStudentsList.length > 0 && topStudentsList[0].points > 0 ? topStudentsList[0].points : 1000;
+
+    const topPerformers = topStudentsList.map((s, idx) => ({
+      rank: idx + 1,
+      studentId: s.studentId,
+      name: s.name,
+      prn: s.prn,
+      points: s.points,
+      progressPercent: Math.min(100, Math.round((s.points / maxPoints) * 100)),
+      rankDelta: 0,
+    }));
+
+    return {
+      stats: {
+        totalQuizzes,
+        totalQuizzesDelta: totalQuizzesDelta || 0,
+        totalStudents,
+        totalStudentsDelta: totalStudentsDelta || 0,
+        liveSessions,
+        liveSessionsDelta: liveSessionsDelta || 0,
+        totalPoints,
+        totalPointsDelta: recentPoints || 0,
+      },
+      recentActivity: topActivities,
+      weeklyPerformance,
+      topPerformers,
+      rangeDays: totalDays,
+    };
+  }
+
+  /**
+   * 9. Teacher Student Directory
+   */
+  public static async getTeacherStudentsDirectory(
+    teacherId: string,
+    params: { search?: string; sortBy?: 'points' | 'quizzes' | 'name'; sortOrder?: 'asc' | 'desc' } = {}
+  ) {
+    const teacherObjId = new mongoose.Types.ObjectId(teacherId);
+    const sessions = await LiveSession.find({ teacherId: teacherObjId }).lean();
+
+    const studentMap: Record<
+      string,
+      {
+        studentId: string;
+        name: string;
+        prn: string;
+        totalPoints: number;
+        totalCoins: number;
+        quizzesAttended: number;
+        lastActive: string;
+      }
+    > = {};
+
+    for (const s of sessions) {
+      for (const p of s.participants || []) {
+        const sid = p.studentId.toString();
+        if (!studentMap[sid]) {
+          studentMap[sid] = {
+            studentId: sid,
+            name: p.displayName || 'Student',
+            prn: p.prn || '',
+            totalPoints: 0,
+            totalCoins: 0,
+            quizzesAttended: 0,
+            lastActive: p.joinedAt ? new Date(p.joinedAt).toISOString() : new Date(s.createdAt).toISOString(),
+          };
+        }
+        if (p.prn && !studentMap[sid].prn) {
+          studentMap[sid].prn = p.prn;
+        }
+        studentMap[sid].totalPoints += p.totalScore || 0;
+        studentMap[sid].quizzesAttended += 1;
+        if (p.joinedAt && new Date(p.joinedAt) > new Date(studentMap[sid].lastActive)) {
+          studentMap[sid].lastActive = new Date(p.joinedAt).toISOString();
+        }
+      }
+    }
+
+    let list = Object.values(studentMap);
+
+    if (params.search) {
+      const q = params.search.toLowerCase();
+      list = list.filter((s) => s.name.toLowerCase().includes(q) || s.prn.toLowerCase().includes(q));
+    }
+
+    const sortOrder = params.sortOrder === 'asc' ? 1 : -1;
+    if (params.sortBy === 'name') {
+      list.sort((a, b) => a.name.localeCompare(b.name) * sortOrder);
+    } else if (params.sortBy === 'quizzes') {
+      list.sort((a, b) => (a.quizzesAttended - b.quizzesAttended) * sortOrder);
+    } else {
+      list.sort((a, b) => (a.totalPoints - b.totalPoints) * sortOrder);
+    }
+
+    return { students: list, total: list.length };
   }
 }

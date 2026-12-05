@@ -24,7 +24,7 @@ COPY apps/web/package*.json ./apps/web/
 RUN npm ci
 
 # Copy source trees
-COPY tsconfig.json ./
+COPY tsconfig.base.json ./
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 

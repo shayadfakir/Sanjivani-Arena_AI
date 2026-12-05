@@ -34,6 +34,11 @@ export interface ProjectorQuestionDTO {
   submissionCount: number;
 }
 
+export interface StudentQuestionOptionDTO {
+  color: AnswerColor;
+  text: string;
+}
+
 export interface StudentQuestionDTO {
   questionNumber: number;
   totalQuestions: number;
@@ -41,6 +46,9 @@ export interface StudentQuestionDTO {
   durationSeconds: number;
   endsAt: string;
   hasSubmitted: boolean;
+  questionText?: string;
+  imageUrl?: string;
+  options?: StudentQuestionOptionDTO[];
 }
 
 export interface ColorOptionMapping {
@@ -52,6 +60,7 @@ export interface ColorOptionMapping {
 export interface SessionParticipant {
   studentId: string;
   displayName: string;
+  prn?: string;
   avatarUrl?: string;
   joinedAt: string;
   isOnline: boolean;
@@ -84,6 +93,7 @@ export interface LiveSessionSettings {
   maxParticipants: number;
   autoAdvanceQuestions: boolean;
   allowLateJoin: boolean;
+  showQuestionsOnStudentDevice?: boolean;
 }
 
 export interface LiveSession {

@@ -34,6 +34,30 @@ export interface GetSessionByCodeResponse {
   };
 }
 
+export interface FastJoinResponse {
+  token: string;
+  sessionId: string;
+  roomCode: string;
+  studentId: string;
+  displayName: string;
+  prn?: string;
+  quizTitle: string;
+  state: string;
+  totalQuestions: number;
+  isRejoin?: boolean;
+}
+
+export async function fastJoinSession(data: {
+  roomCode: string;
+  displayName: string;
+  prn?: string;
+}): Promise<FastJoinResponse> {
+  return apiRequest<FastJoinResponse>('/api/sessions/fast-join', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 export async function createLiveSession(
   quizId: string,
   settings?: Partial<LiveSessionSettings>
@@ -70,4 +94,9 @@ export async function cancelLiveSession(sessionId: string): Promise<{ message: s
       method: 'POST',
     }
   );
+}
+
+export async function fetchTeacherSessions(status?: string): Promise<{ sessions: any[] }> {
+  const qs = status ? `?status=${status}` : '';
+  return apiRequest<{ sessions: any[] }>(`/api/sessions${qs}`);
 }

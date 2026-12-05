@@ -85,13 +85,13 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
       {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-white/[0.06]">
         <div>
-          <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-8 h-8 text-emerald-400" />
+          <h2 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5">
+            <BarChart3 className="w-6 h-6 text-blue-400" />
             <span>Classroom Analytics & Insights</span>
           </h2>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Real-time aggregate telemetry, question accuracy, score distribution, and CSV export.
           </p>
         </div>
@@ -99,7 +99,7 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
         <button
           onClick={loadAnalytics}
           disabled={loading}
-          className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-4 py-2.5 rounded-xl text-xs border border-slate-700 transition-colors self-start md:self-auto disabled:opacity-50"
+          className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 font-bold px-4 py-2.5 rounded-xl text-xs border border-white/[0.09] transition-colors self-start md:self-auto disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh Data</span>
@@ -107,16 +107,16 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-1 bg-[#0B1120] p-1 rounded-xl border border-white/[0.07]">
             {(['7d', '30d', '90d', 'custom'] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => setDateRange(r)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   dateRange === r
-                    ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -131,14 +131,14 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
+                className="bg-[#0B1120] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white"
               />
               <span className="text-slate-500 text-xs">to</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white"
+                className="bg-[#0B1120] border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white"
               />
             </div>
           )}
@@ -152,12 +152,12 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
               placeholder="Filter by subject..."
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 w-44"
+              className="bg-[#0B1120] border border-white/[0.08] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 w-44"
             />
           </div>
           <button
             onClick={loadAnalytics}
-            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700"
+            className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"
           >
             Apply
           </button>
@@ -166,7 +166,7 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
 
       {loading && !data ? (
         <div className="py-24 text-center space-y-3">
-          <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-sm text-slate-400">Aggregating live classroom records...</p>
         </div>
       ) : !data ? (
@@ -175,27 +175,27 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
         <>
           {/* 6 Key Overview Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
-            <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Quizzes Created</p>
               <p className="text-2xl font-black text-white mt-1.5">{data.overview.totalQuizzesCreated}</p>
             </div>
-            <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Quizzes Completed</p>
-              <p className="text-2xl font-black text-indigo-400 mt-1.5">{data.overview.totalQuizzesCompleted}</p>
+              <p className="text-2xl font-black text-rose-400 mt-1.5">{data.overview.totalQuizzesCompleted}</p>
             </div>
-            <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Unique Students</p>
-              <p className="text-2xl font-black text-cyan-400 mt-1.5">{data.overview.totalStudentsParticipated}</p>
+              <p className="text-2xl font-black text-blue-400 mt-1.5">{data.overview.totalStudentsParticipated}</p>
             </div>
-            <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Answers Submitted</p>
               <p className="text-2xl font-black text-white mt-1.5">{data.overview.totalQuestionsAnswered}</p>
             </div>
-            <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Average Accuracy</p>
-              <p className="text-2xl font-black text-emerald-400 mt-1.5">{data.overview.averageQuizAccuracy}%</p>
+              <p className="text-2xl font-black text-teal-400 mt-1.5">{data.overview.averageQuizAccuracy}%</p>
             </div>
-            <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-4">
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Average Score</p>
               <p className="text-2xl font-black text-amber-400 mt-1.5">{data.overview.averageStudentScore} pts</p>
             </div>
@@ -204,9 +204,9 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
           {/* Charts Row 1: Participation Over Time & Performance Distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Chart 1: Participation Over Time */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-6 space-y-4">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-emerald-400" />
+                <TrendingUp className="w-5 h-5 text-blue-400" />
                 <span>Student Participation Over Time</span>
               </h3>
 
@@ -215,7 +215,7 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
                   No completed sessions in this date range
                 </div>
               ) : (
-                <div className="h-48 flex items-end gap-2 pt-6 pb-2 px-2 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                <div className="h-48 flex items-end gap-2 pt-6 pb-2 px-2 bg-[#0B1120] rounded-xl border border-white/[0.06]">
                   {data.charts.quizParticipationOverTime.map((item, idx) => {
                     const maxVal = Math.max(
                       1,
@@ -225,12 +225,12 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
 
                     return (
                       <div key={idx} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-                        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-emerald-400 font-bold">
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-blue-300 font-bold">
                           {item.participants} st.
                         </span>
                         <div
                           style={{ height: `${heightPct}%` }}
-                          className="w-full rounded-t-lg bg-gradient-to-t from-emerald-600 to-teal-400 group-hover:from-emerald-500 group-hover:to-teal-300 transition-all shadow-md shadow-emerald-500/10"
+                          className="w-full rounded-t-lg bg-gradient-to-t from-blue-600 to-sky-400 group-hover:from-blue-500 group-hover:to-sky-300 transition-all"
                         />
                         <span className="text-[9px] font-mono text-slate-400 truncate max-w-[48px]">
                           {item.date}
@@ -243,9 +243,9 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
             </div>
 
             {/* Chart 2: Student Performance Distribution */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-6 space-y-4">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <PieChart className="w-5 h-5 text-cyan-400" />
+                <PieChart className="w-5 h-5 text-blue-400" />
                 <span>Student Performance Distribution (Accuracy)</span>
               </h3>
 
@@ -267,7 +267,7 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
                             : item.bracket === '61-80%'
                             ? 'bg-cyan-400'
                             : item.bracket === '41-60%'
-                            ? 'bg-indigo-400'
+                            ? 'bg-rose-400'
                             : item.bracket === '21-40%'
                             ? 'bg-amber-400'
                             : 'bg-rose-400'
@@ -283,9 +283,9 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
           {/* Charts Row 2: Question-Wise Accuracy & Correct vs Incorrect */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Chart 3: Question-Wise Accuracy */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-6 space-y-4">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-indigo-400" />
+                <HelpCircle className="w-5 h-5 text-blue-400" />
                 <span>Question-Wise Accuracy % Across Sessions</span>
               </h3>
 
@@ -294,20 +294,20 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
                   No question submissions recorded yet
                 </div>
               ) : (
-                <div className="h-44 flex items-end gap-3 pt-6 pb-2 px-4 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                <div className="h-44 flex items-end gap-3 pt-6 pb-2 px-4 bg-[#0B1120] rounded-xl border border-white/[0.06]">
                   {data.charts.questionWiseAccuracy.map((q) => (
                     <div key={q.questionNumber} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-indigo-300 font-bold">
+                      <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-mono text-slate-200 font-bold">
                         {q.accuracyPercentage}%
                       </span>
                       <div
                         style={{ height: `${Math.max(10, q.accuracyPercentage)}%` }}
                         className={`w-full rounded-t-lg transition-all ${
                           q.accuracyPercentage >= 70
-                            ? 'bg-emerald-500'
+                            ? 'bg-teal-500/85'
                             : q.accuracyPercentage >= 40
-                            ? 'bg-amber-500'
-                            : 'bg-rose-500'
+                            ? 'bg-amber-500/85'
+                            : 'bg-rose-500/85'
                         }`}
                       />
                       <span className="text-[10px] font-mono text-slate-400 font-bold">
@@ -320,9 +320,9 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
             </div>
 
             {/* Chart 4: Correct vs Incorrect Segmented Gauge */}
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 space-y-4">
+            <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-6 space-y-4">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <CheckCircle2 className="w-5 h-5 text-teal-400" />
                 <span>Overall Submission Breakdown</span>
               </h3>
 
@@ -380,14 +380,14 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
             </h3>
 
             {data.recentCompletedSessions.length === 0 ? (
-              <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-12 text-center text-slate-400">
+              <div className="bg-[#111827] border border-white/[0.07] rounded-2xl p-12 text-center text-slate-400">
                 No completed quiz sessions match your filter criteria.
               </div>
             ) : (
-              <div className="border border-slate-800 rounded-2xl overflow-hidden bg-slate-900/60">
+              <div className="border border-white/[0.07] rounded-2xl overflow-hidden bg-[#111827]">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm text-slate-300">
-                    <thead className="bg-slate-800/60 text-xs uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                  <table className="w-full text-left text-xs text-slate-300">
+                    <thead className="bg-[#0B1120] text-xs uppercase tracking-wider text-slate-400 border-b border-white/[0.07]">
                       <tr>
                         <th className="py-3 px-4">Room PIN</th>
                         <th className="py-3 px-4">Quiz Title</th>
@@ -399,15 +399,15 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
                         <th className="py-3 px-4 text-right">Reports & Export</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800">
+                    <tbody className="divide-y divide-white/[0.05]">
                       {data.recentCompletedSessions.map((session) => (
                         <tr
                           key={session.sessionId}
                           onClick={() => setSelectedSessionId(session.sessionId)}
-                          className="hover:bg-slate-800/40 cursor-pointer transition-colors group"
+                          className="hover:bg-white/[0.03] cursor-pointer transition-colors group"
                         >
-                          <td className="py-3.5 px-4 font-mono font-bold text-emerald-400">{session.roomCode}</td>
-                          <td className="py-3.5 px-4 font-bold text-white max-w-xs truncate group-hover:text-emerald-400 transition-colors">
+                          <td className="py-3.5 px-4 font-mono font-bold text-blue-300">{session.roomCode}</td>
+                          <td className="py-3.5 px-4 font-bold text-white max-w-xs truncate group-hover:text-blue-300 transition-colors">
                             {session.quizTitle}
                           </td>
                           <td className="py-3.5 px-4 text-slate-400 text-xs">
@@ -448,7 +448,7 @@ export const TeacherAnalyticsView: React.FC<TeacherAnalyticsViewProps> = ({ show
                                   setSelectedSessionId(session.sessionId);
                                 }}
                                 title="View Performance Report"
-                                className="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 transition-colors"
+                                className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
                               >
                                 <Eye className="w-4 h-4" />
                               </button>

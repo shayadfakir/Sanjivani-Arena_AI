@@ -120,6 +120,7 @@ export interface QuizDetailedReport {
     rank: number;
     studentId: string;
     displayName: string;
+    prn?: string;
     totalPoints: number;
     totalCoins: number;
     correctCount: number;

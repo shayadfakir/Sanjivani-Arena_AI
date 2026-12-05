@@ -225,7 +225,10 @@ export async function updateQuiz(
       })) as any;
     }
     if (body.settings !== undefined) {
-      quiz.settings = { ...quiz.settings, ...body.settings } as any;
+      const currentSettings = (quiz.settings as any)?.toObject
+        ? (quiz.settings as any).toObject()
+        : quiz.settings || {};
+      quiz.settings = { ...currentSettings, ...body.settings } as any;
     }
 
     await quiz.save();

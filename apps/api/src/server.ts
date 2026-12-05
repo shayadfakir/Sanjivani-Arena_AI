@@ -25,7 +25,7 @@ export function createApp(env: ServerEnv): AppInstance {
 
   const configuredOrigins = env.CLIENT_URL
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   const allowedOrigins = Array.from(

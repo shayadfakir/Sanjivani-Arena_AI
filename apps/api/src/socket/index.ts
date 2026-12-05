@@ -99,6 +99,7 @@ export async function startQuestion(
       clearTimeout(activeProgressionTimers.get(sessionId)!);
       activeProgressionTimers.delete(sessionId);
     }
+    pausedRemainingMs.delete(sessionId);
 
     const q = quiz.questions[questionIndex];
     const durationSeconds = q.durationSeconds || 30;
@@ -139,7 +140,7 @@ export async function startQuestion(
       submissionCount: 0,
     };
 
-    // 2. Strictly Protected Payload for Students (NO question text, NO option text, NO answer key)
+    // 2. Student Payload - conditionally includes question text if showQuestionsOnStudentDevice is enabled
     const studentDTO: StudentQuestionDTO = {
       questionNumber: questionIndex + 1,
       totalQuestions: session.totalQuestions,
@@ -147,6 +148,13 @@ export async function startQuestion(
       durationSeconds,
       endsAt: endsAt.toISOString(),
       hasSubmitted: false,
+      ...(session.settings.showQuestionsOnStudentDevice
+        ? {
+            questionText: q.text,
+            imageUrl: q.imageUrl,
+            options: colorMapping.map((m) => ({ color: m.color, text: m.text })),
+          }
+        : {}),
     };
 
     // Broadcast to respective role channels
@@ -399,6 +407,17 @@ export async function completeSession(io: TypedServer, sessionId: string): Promi
     const session = await LiveSession.findById(sessionId);
     if (!session || session.state === 'COMPLETED') return;
 
+    // Clear any pending timers before completing
+    if (activeQuestionTimers.has(sessionId)) {
+      clearTimeout(activeQuestionTimers.get(sessionId)!);
+      activeQuestionTimers.delete(sessionId);
+    }
+    if (activeProgressionTimers.has(sessionId)) {
+      clearTimeout(activeProgressionTimers.get(sessionId)!);
+      activeProgressionTimers.delete(sessionId);
+    }
+    pausedRemainingMs.delete(sessionId);
+
     session.state = 'COMPLETED';
     session.currentQuestionState = 'SESSION_COMPLETED';
     session.endedAt = new Date();
@@ -544,6 +563,7 @@ export function initSocket(io: TypedServer): void {
         if (socket.data.role === 'student') {
           const studentId = socket.data.user!.sub;
           const studentName = displayName || socket.data.user!.name || 'Student';
+          const studentPrn = socket.data.user?.prn || (payload as any).prn || '';
 
           if (session.state === 'IN_PROGRESS' && !session.settings.allowLateJoin) {
             const isExisting = session.participants.some(
@@ -567,6 +587,9 @@ export function initSocket(io: TypedServer): void {
             if (displayName) {
               session.participants[existingParticipantIndex].displayName = displayName;
             }
+            if (studentPrn && !session.participants[existingParticipantIndex].prn) {
+              session.participants[existingParticipantIndex].prn = studentPrn;
+            }
           } else {
             if (session.participants.length >= session.settings.maxParticipants) {
               const err = { code: 'SESSION_FULL', message: 'Session has reached maximum participants limit.' };
@@ -578,6 +601,7 @@ export function initSocket(io: TypedServer): void {
             session.participants.push({
               studentId: new mongoose.Types.ObjectId(studentId),
               displayName: studentName,
+              prn: studentPrn,
               joinedAt: new Date(),
               isOnline: true,
               socketId,
@@ -624,6 +648,7 @@ export function initSocket(io: TypedServer): void {
           io.to(roomName).emit('session:participant-status', {
             studentId,
             displayName: studentName,
+            prn: studentPrn,
             isOnline: true,
           });
 
@@ -631,6 +656,7 @@ export function initSocket(io: TypedServer): void {
             participants: session.participants.map((p) => ({
               studentId: p.studentId.toString(),
               displayName: p.displayName,
+              prn: p.prn,
               isOnline: p.isOnline,
             })),
           });
@@ -652,14 +678,30 @@ export function initSocket(io: TypedServer): void {
               Math.round((session.currentQuestionEndsAt.getTime() - Date.now()) / 1000)
             );
 
-            socket.emit('question:student', {
+            const studentReconnectDTO: StudentQuestionDTO = {
               questionNumber: session.currentQuestionIndex + 1,
               totalQuestions: session.totalQuestions,
               availableColors: ['RED', 'BLUE', 'YELLOW', 'GREEN'],
               durationSeconds: remainingSeconds,
               endsAt: session.currentQuestionEndsAt.toISOString(),
               hasSubmitted: Boolean(existingSubmission),
-            });
+            };
+
+            // If showQuestionsOnStudentDevice, load quiz to get question text
+            if (session.settings.showQuestionsOnStudentDevice && session.colorMapping) {
+              const reconnectQuiz = await Quiz.findById(session.quizId);
+              if (reconnectQuiz && reconnectQuiz.questions[session.currentQuestionIndex]) {
+                const rq = reconnectQuiz.questions[session.currentQuestionIndex];
+                studentReconnectDTO.questionText = rq.text;
+                studentReconnectDTO.imageUrl = rq.imageUrl;
+                studentReconnectDTO.options = session.colorMapping.map((m) => ({
+                  color: m.color,
+                  text: m.text,
+                }));
+              }
+            }
+
+            socket.emit('question:student', studentReconnectDTO);
 
             if (existingSubmission) {
               socket.emit('answer:accepted', {
@@ -701,9 +743,55 @@ export function initSocket(io: TypedServer): void {
             participants: session.participants.map((p) => ({
               studentId: p.studentId.toString(),
               displayName: p.displayName,
+              prn: p.prn,
               isOnline: p.isOnline,
             })),
           });
+
+          // State Recovery for Teacher Refresh / Reconnect during active quiz
+          if (
+            session.state === 'IN_PROGRESS' &&
+            session.currentQuestionIndex >= 0
+          ) {
+            const quiz = await Quiz.findById(session.quizId);
+            if (quiz && quiz.questions[session.currentQuestionIndex]) {
+              const q = quiz.questions[session.currentQuestionIndex];
+              const submissionCount = await Submission.countDocuments({
+                sessionId: session._id,
+                questionIndex: session.currentQuestionIndex,
+              });
+
+              if (session.currentQuestionState === 'QUESTION_ACTIVE' && session.currentQuestionEndsAt) {
+                socket.emit('question:projector', {
+                  questionNumber: session.currentQuestionIndex + 1,
+                  totalQuestions: session.totalQuestions,
+                  questionText: q.text,
+                  imageUrl: q.imageUrl,
+                  durationSeconds: q.durationSeconds || 30,
+                  endsAt: session.currentQuestionEndsAt.toISOString(),
+                  options: (session.colorMapping || []).map((m) => ({
+                    color: m.color,
+                    text: m.text,
+                  })),
+                  participantCount: activeCount,
+                  submissionCount,
+                });
+                socket.emit('question:progress', {
+                  answeredCount: submissionCount,
+                  totalParticipants: activeCount,
+                });
+              } else if (session.currentQuestionState === 'LEADERBOARD') {
+                const { topParticipants, stats } = calculateLeaderboard(session, [], session.currentQuestionIndex);
+                socket.emit('leaderboard:updated', {
+                  questionIndex: session.currentQuestionIndex,
+                  topParticipants,
+                  totalSubmissions: stats.submittedCount,
+                  correctCount: stats.correctCount,
+                  averageResponseTimeMs: stats.averageResponseTimeMs,
+                });
+              }
+            }
+          }
         } else if (socket.data.role === 'projector') {
           if (socket.data.projector?.sessionId !== sessionIdStr) {
             const err = { code: 'UNAUTHORIZED', message: 'Projector token does not match this session.' };
@@ -736,37 +824,53 @@ export function initSocket(io: TypedServer): void {
             participants: session.participants.map((p) => ({
               studentId: p.studentId.toString(),
               displayName: p.displayName,
+              prn: p.prn,
               isOnline: p.isOnline,
             })),
           });
 
           // State Recovery for Projector Refresh
-          if (
-            session.state === 'IN_PROGRESS' &&
-            session.currentQuestionState === 'QUESTION_ACTIVE' &&
-            session.currentQuestionEndsAt
-          ) {
-            const quiz = await Quiz.findById(session.quizId);
-            if (quiz && quiz.questions[session.currentQuestionIndex]) {
-              const q = quiz.questions[session.currentQuestionIndex];
-              const submissionCount = await Submission.countDocuments({
-                sessionId: session._id,
-                questionIndex: session.currentQuestionIndex,
-              });
+          if (session.state === 'IN_PROGRESS' && session.currentQuestionIndex >= 0) {
+            if (session.currentQuestionState === 'QUESTION_ACTIVE' && session.currentQuestionEndsAt) {
+              const quiz = await Quiz.findById(session.quizId);
+              if (quiz && quiz.questions[session.currentQuestionIndex]) {
+                const q = quiz.questions[session.currentQuestionIndex];
+                const submissionCount = await Submission.countDocuments({
+                  sessionId: session._id,
+                  questionIndex: session.currentQuestionIndex,
+                });
 
-              socket.emit('question:projector', {
-                questionNumber: session.currentQuestionIndex + 1,
-                totalQuestions: session.totalQuestions,
-                questionText: q.text,
-                imageUrl: q.imageUrl,
-                durationSeconds: q.durationSeconds || 30,
-                endsAt: session.currentQuestionEndsAt.toISOString(),
-                options: (session.colorMapping || []).map((m) => ({
-                  color: m.color,
-                  text: m.text,
-                })),
-                participantCount: activeCount,
-                submissionCount,
+                socket.emit('question:projector', {
+                  questionNumber: session.currentQuestionIndex + 1,
+                  totalQuestions: session.totalQuestions,
+                  questionText: q.text,
+                  imageUrl: q.imageUrl,
+                  durationSeconds: q.durationSeconds || 30,
+                  endsAt: session.currentQuestionEndsAt.toISOString(),
+                  options: (session.colorMapping || []).map((m) => ({
+                    color: m.color,
+                    text: m.text,
+                  })),
+                  participantCount: activeCount,
+                  submissionCount,
+                });
+                socket.emit('question:progress', {
+                  answeredCount: submissionCount,
+                  totalParticipants: activeCount,
+                });
+              }
+            } else if (session.currentQuestionState === 'LEADERBOARD') {
+              const { topParticipants, stats } = calculateLeaderboard(
+                session,
+                [],
+                session.currentQuestionIndex
+              );
+              socket.emit('leaderboard:updated', {
+                questionIndex: session.currentQuestionIndex,
+                topParticipants,
+                totalSubmissions: stats.submittedCount,
+                correctCount: stats.correctCount,
+                averageResponseTimeMs: stats.averageResponseTimeMs,
               });
             }
           }
@@ -805,18 +909,47 @@ export function initSocket(io: TypedServer): void {
       }
     });
 
-    // 3. Teacher Controls: Start Session (moves to IN_PROGRESS and launches Q1)
+    // Helper: Authorize either the host teacher or the authenticated projector display for this session
+    const authorizeController = async (sessionId: string) => {
+      if (socket.data.role === 'teacher' && socket.data.user?.sub) {
+        return LiveSession.findOne({
+          _id: sessionId,
+          teacherId: socket.data.user.sub,
+        });
+      }
+      if (socket.data.role === 'projector' && socket.data.projector?.sessionId === sessionId) {
+        return LiveSession.findById(sessionId);
+      }
+      return null;
+    };
+
+    const advanceQuestion = async (sessionId: string, delta: 1 | -1) => {
+      const session = await authorizeController(sessionId);
+      if (!session || session.state !== 'IN_PROGRESS') return;
+
+      if (delta === -1) {
+        const prevIdx = Math.max(0, session.currentQuestionIndex - 1);
+        await startQuestion(io, sessionId, prevIdx);
+        return;
+      }
+
+      const nextIdx = session.currentQuestionIndex + 1;
+      if (nextIdx < session.totalQuestions) {
+        await startQuestion(io, sessionId, nextIdx);
+      } else {
+        await completeSession(io, sessionId);
+      }
+    };
+
+    // 3. Teacher / Projector Controls: Start Session (moves to IN_PROGRESS and launches Q1)
     socket.on('session:teacher-start', async ({ sessionId }, callback) => {
       try {
-        if (socket.data.role !== 'teacher') {
-          callback?.({ success: false, error: 'Only teachers can start sessions' });
+        if (socket.data.role !== 'teacher' && socket.data.role !== 'projector') {
+          callback?.({ success: false, error: 'Only teachers or the projector host can start sessions' });
           return;
         }
 
-        const session = await LiveSession.findOne({
-          _id: sessionId,
-          teacherId: socket.data.user!.sub,
-        });
+        const session = await authorizeController(sessionId);
 
         if (!session) {
           callback?.({ success: false, error: 'Session not found or unauthorized' });
@@ -848,20 +981,37 @@ export function initSocket(io: TypedServer): void {
       }
     });
 
-    // 4. Teacher Controls: Launch Specific Question
+    // 4. Teacher / Projector Controls: Launch Specific Question
     socket.on('teacher:question-start', async ({ sessionId, questionIndex }) => {
-      if (socket.data.role !== 'teacher') return;
-      const session = await LiveSession.findOne({
-        _id: sessionId,
-        teacherId: socket.data.user!.sub,
-      });
+      const session = await authorizeController(sessionId);
       if (!session || session.state !== 'IN_PROGRESS') return;
 
       await startQuestion(io, sessionId, questionIndex);
     });
 
-    // 5. Teacher Controls: Close Answering Early
+    // 5. Teacher / Projector Controls: Close Answering Early
     socket.on('teacher:question-close', async ({ sessionId, questionIndex }) => {
+      const session = await authorizeController(sessionId);
+      if (!session) return;
+
+      await lockQuestion(io, sessionId, questionIndex);
+    });
+
+    // 6. Teacher / Projector Controls: Next / Previous Question (also skips reveal/leaderboard)
+    socket.on('teacher:next-question', async ({ sessionId }) => {
+      await advanceQuestion(sessionId, 1);
+    });
+
+    socket.on('teacher:previous-question', async ({ sessionId }) => {
+      await advanceQuestion(sessionId, -1);
+    });
+
+    socket.on('question:next', async ({ sessionId }) => {
+      await advanceQuestion(sessionId, 1);
+    });
+
+    // 7a. Teacher Controls: Toggle Student Question Display Mode
+    socket.on('teacher:toggle-student-questions', async ({ sessionId, showQuestionsOnStudentDevice }) => {
       if (socket.data.role !== 'teacher') return;
       const session = await LiveSession.findOne({
         _id: sessionId,
@@ -869,49 +1019,19 @@ export function initSocket(io: TypedServer): void {
       });
       if (!session) return;
 
-      await lockQuestion(io, sessionId, questionIndex);
-    });
+      session.settings.showQuestionsOnStudentDevice = showQuestionsOnStudentDevice;
+      await session.save();
 
-    // 6. Teacher Controls: Next Question
-    socket.on('teacher:next-question', async ({ sessionId }) => {
-      if (socket.data.role !== 'teacher') return;
-      const session = await LiveSession.findOne({
-        _id: sessionId,
-        teacherId: socket.data.user!.sub,
+      const roomName = `session:${sessionId}`;
+      io.to(roomName).emit('session:settings-updated', {
+        sessionId,
+        showQuestionsOnStudentDevice,
       });
-      if (!session || session.state !== 'IN_PROGRESS') return;
-
-      const nextIdx = session.currentQuestionIndex + 1;
-      if (nextIdx < session.totalQuestions) {
-        await startQuestion(io, sessionId, nextIdx);
-      } else {
-        await completeSession(io, sessionId);
-      }
     });
 
-    socket.on('question:next', async ({ sessionId }) => {
-      if (socket.data.role !== 'teacher') return;
-      const session = await LiveSession.findOne({
-        _id: sessionId,
-        teacherId: socket.data.user!.sub,
-      });
-      if (!session || session.state !== 'IN_PROGRESS') return;
-
-      const nextIdx = session.currentQuestionIndex + 1;
-      if (nextIdx < session.totalQuestions) {
-        await startQuestion(io, sessionId, nextIdx);
-      } else {
-        await completeSession(io, sessionId);
-      }
-    });
-
-    // 7. Teacher Controls: Manual Trigger for Leaderboard
+    // 7. Teacher / Projector Controls: Manual Trigger for Leaderboard
     socket.on('teacher:show-leaderboard', async ({ sessionId }) => {
-      if (socket.data.role !== 'teacher') return;
-      const session = await LiveSession.findOne({
-        _id: sessionId,
-        teacherId: socket.data.user!.sub,
-      });
+      const session = await authorizeController(sessionId);
       if (!session) return;
 
       await showLeaderboard(io, sessionId, session.currentQuestionIndex);
@@ -1321,6 +1441,7 @@ export function initSocket(io: TypedServer): void {
               io.to(roomName).emit('session:participant-status', {
                 studentId: user.sub,
                 displayName: participant.displayName,
+                prn: participant.prn,
                 isOnline: false,
               });
 
@@ -1333,6 +1454,7 @@ export function initSocket(io: TypedServer): void {
                 participants: session.participants.map((p) => ({
                   studentId: p.studentId.toString(),
                   displayName: p.displayName,
+                  prn: p.prn,
                   isOnline: p.isOnline,
                 })),
               });

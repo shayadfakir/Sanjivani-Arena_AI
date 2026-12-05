@@ -156,10 +156,54 @@ export async function exportCSV(
       res.status(404).json({ error: 'Not Found', message: 'Session not found or unauthorized' });
       return;
     }
+    if (error.message === 'STUDENT_NOT_FOUND') {
+      res.status(404).json({ error: 'Not Found', message: 'Student not found' });
+      return;
+    }
     if (error.message === 'STUDENT_NOT_AUTHORIZED_FOR_TEACHER') {
       res.status(403).json({ error: 'Forbidden', message: 'Student not authorized for teacher' });
       return;
     }
+    next(error);
+  }
+}
+
+export async function getTeacherDashboard(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const teacherId = req.user!.sub;
+    const rangeParam = req.query.range as string | undefined;
+    const range: '7d' | '30d' | '90d' =
+      rangeParam === '30d' || rangeParam === '90d' ? rangeParam : '7d';
+    const data = await AnalyticsService.getTeacherDashboardData(teacherId, range);
+    res.status(200).json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getTeacherStudentsDirectory(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const teacherId = req.user!.sub;
+    const { search, sortBy, sortOrder } = req.query as {
+      search?: string;
+      sortBy?: 'points' | 'quizzes' | 'name';
+      sortOrder?: 'asc' | 'desc';
+    };
+    const data = await AnalyticsService.getTeacherStudentsDirectory(teacherId, {
+      search,
+      sortBy,
+      sortOrder,
+    });
+    res.status(200).json(data);
+  } catch (error) {
     next(error);
   }
 }

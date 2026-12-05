@@ -40,19 +40,31 @@ export const QuestionSchema = z
     }
   );
 
-export const QuizSettingsSchema = z.object({
-  defaultDurationSeconds: z.number().int().min(10).max(120).default(30),
-  randomizeQuestions: z.boolean().default(false),
-  randomizeAnswers: z.boolean().default(false),
-  showLeaderboard: z.boolean().default(true),
-  leaderboardDurationSeconds: z.number().int().min(3).max(15).default(6),
+const QuizSettingsFields = {
+  defaultDurationSeconds: z.number().int().min(10).max(120),
+  randomizeQuestions: z.boolean(),
+  randomizeAnswers: z.boolean(),
+  showLeaderboard: z.boolean(),
+  showQuestionsOnStudentDevice: z.boolean(),
+  leaderboardDurationSeconds: z.number().int().min(3).max(15),
   maxParticipants: z
     .number()
     .int()
     .min(APP_LIMITS.MIN_ROOM_CAPACITY)
-    .max(APP_LIMITS.MAX_ROOM_CAPACITY)
-    .default(APP_LIMITS.DEFAULT_ROOM_CAPACITY),
+    .max(APP_LIMITS.MAX_ROOM_CAPACITY),
+};
+
+export const QuizSettingsSchema = z.object({
+  defaultDurationSeconds: QuizSettingsFields.defaultDurationSeconds.default(30),
+  randomizeQuestions: QuizSettingsFields.randomizeQuestions.default(false),
+  randomizeAnswers: QuizSettingsFields.randomizeAnswers.default(false),
+  showLeaderboard: QuizSettingsFields.showLeaderboard.default(true),
+  showQuestionsOnStudentDevice: QuizSettingsFields.showQuestionsOnStudentDevice.default(false),
+  leaderboardDurationSeconds: QuizSettingsFields.leaderboardDurationSeconds.default(6),
+  maxParticipants: QuizSettingsFields.maxParticipants.default(APP_LIMITS.DEFAULT_ROOM_CAPACITY),
 });
+
+export const UpdateQuizSettingsSchema = z.object(QuizSettingsFields).partial();
 
 export const CreateQuizSchema = z.object({
   title: z
@@ -74,12 +86,25 @@ export const CreateQuizSchema = z.object({
     randomizeQuestions: false,
     randomizeAnswers: false,
     showLeaderboard: true,
+    showQuestionsOnStudentDevice: false,
     leaderboardDurationSeconds: 6,
     maxParticipants: APP_LIMITS.DEFAULT_ROOM_CAPACITY,
   }),
 });
 
-export const UpdateQuizSchema = CreateQuizSchema.partial();
+export const UpdateQuizSchema = z.object({
+  title: CreateQuizSchema.shape.title.optional(),
+  description: z.string().trim().max(500).optional(),
+  subject: z.string().trim().max(50).optional(),
+  instructions: z.string().trim().max(1000).optional(),
+  coverImageUrl: z.string().url().optional().or(z.literal('')).optional(),
+  status: z.enum(['draft', 'published', 'scheduled']).optional(),
+  questions: z
+    .array(QuestionSchema)
+    .max(APP_LIMITS.MAX_QUESTIONS_PER_QUIZ, { message: 'Quiz cannot exceed 50 questions' })
+    .optional(),
+  settings: UpdateQuizSettingsSchema.optional(),
+});
 
 export const ScheduleQuizSchema = z.object({
   scheduledAt: z.string().datetime({ message: 'Must be a valid ISO datetime' }),

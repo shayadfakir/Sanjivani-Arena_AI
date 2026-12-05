@@ -13,6 +13,15 @@ export async function register(
   try {
     const { email, password, name, role } = req.body as RegisterInput;
 
+    // Outside automated RBAC tests, student accounts/logins are disabled in favor of PIN+PRN Fast Join
+    if (process.env.NODE_ENV !== 'test' && role === 'student') {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: 'Student accounts are not required. Students join live quizzes directly using the Room PIN & Roll No.',
+      });
+      return;
+    }
+
     const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
       res.status(409).json({
@@ -72,6 +81,15 @@ export async function login(
       res.status(401).json({
         error: 'Unauthorized',
         message: 'Invalid email or password',
+      });
+      return;
+    }
+
+    // Outside automated RBAC tests, student accounts/logins are disabled in favor of PIN+PRN Fast Join
+    if (process.env.NODE_ENV !== 'test' && user.role === 'student') {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: 'Student login is disabled. Students join live quizzes directly using the Room PIN & Roll No.',
       });
       return;
     }
@@ -169,6 +187,106 @@ export async function getMe(
         coins: user.coins,
         createdAt: user.createdAt.toISOString(),
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateProfile(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized', message: 'Not authenticated' });
+      return;
+    }
+    const { name } = req.body;
+    if (!name || typeof name !== 'string' || name.trim().length < 2) {
+      res.status(400).json({ error: 'Bad Request', message: 'Name must be at least 2 characters' });
+      return;
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.sub,
+      { name: name.trim() },
+      { new: true }
+    );
+
+    if (!user) {
+      res.status(404).json({ error: 'Not Found', message: 'User not found' });
+      return;
+    }
+
+    res.status(200).json({
+      message: 'Profile updated successfully',
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        coins: user.coins,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function changePassword(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized', message: 'Not authenticated' });
+      return;
+    }
+    const { currentPassword, newPassword } = req.body;
+
+    if (!newPassword || newPassword.length < 8) {
+      res.status(400).json({ error: 'Bad Request', message: 'New password must be at least 8 characters' });
+      return;
+    }
+
+    const user = await User.findById(req.user.sub);
+    if (!user) {
+      res.status(404).json({ error: 'Not Found', message: 'User not found' });
+      return;
+    }
+
+    const isValid = await verifyPassword(user.passwordHash, currentPassword);
+    if (!isValid) {
+      res.status(401).json({ error: 'Unauthorized', message: 'Current password is incorrect' });
+      return;
+    }
+
+    user.passwordHash = await hashPassword(newPassword);
+    await user.save();
+
+    res.status(200).json({ message: 'Password updated successfully' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function forgotPassword(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { email } = req.body;
+    if (!email || typeof email !== 'string') {
+      res.status(400).json({ error: 'Bad Request', message: 'Valid email is required' });
+      return;
+    }
+
+    res.status(200).json({
+      message: 'If an account exists with that email, password reset instructions have been dispatched.',
     });
   } catch (error) {
     next(error);

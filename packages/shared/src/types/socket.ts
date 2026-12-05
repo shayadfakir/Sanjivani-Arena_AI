@@ -12,6 +12,7 @@ export interface LeaderboardItem {
   rankDelta?: number; // >0 climbed up, <0 dropped down, 0 unchanged
   studentId: string;
   displayName: string;
+  prn?: string;
   questionPoints: number;
   totalPoints: number;
   coins: number;
@@ -29,6 +30,7 @@ export interface ClientToServerEvents {
     payload: {
       roomCode: string;
       displayName?: string;
+      prn?: string;
     },
     callback?: (response: { success: boolean; error?: string; session?: any }) => void
   ) => void;
@@ -60,7 +62,12 @@ export interface ClientToServerEvents {
   'teacher:question-start': (payload: { sessionId: string; questionIndex: number }) => void;
   'teacher:question-close': (payload: { sessionId: string; questionIndex: number }) => void;
   'teacher:next-question': (payload: { sessionId: string }) => void;
+  'teacher:previous-question': (payload: { sessionId: string }) => void;
   'teacher:show-leaderboard': (payload: { sessionId: string }) => void;
+  'teacher:toggle-student-questions': (payload: {
+    sessionId: string;
+    showQuestionsOnStudentDevice: boolean;
+  }) => void;
 
   // Student Actions
   'student:answer-submit': (
@@ -97,13 +104,19 @@ export interface ServerToClientEvents {
   }) => void;
 
   'session:participant-count': (data: { totalParticipants: number; activeParticipants: number }) => void;
-  'session:participant-status': (data: { studentId: string; displayName: string; isOnline: boolean }) => void;
-  'session:participants-list': (data: { participants: Array<{ studentId: string; displayName: string; isOnline: boolean }> }) => void;
+  'session:participant-status': (data: { studentId: string; displayName: string; prn?: string; isOnline: boolean }) => void;
+  'session:participants-list': (data: {
+    participants: Array<{ studentId: string; displayName: string; prn?: string; isOnline: boolean }>;
+  }) => void;
 
   'session:started': (data: { sessionId: string; state: SessionState }) => void;
   'session:paused': (data: { sessionId: string; state: SessionState }) => void;
   'session:resumed': (data: { sessionId: string; state: SessionState }) => void;
   'session:ended': (data: { sessionId: string; state: SessionState }) => void;
+  'session:settings-updated': (data: {
+    sessionId: string;
+    showQuestionsOnStudentDevice: boolean;
+  }) => void;
 
   'session:state': (state: {
     sessionId: string;

@@ -4,8 +4,6 @@ import type {
   TeacherAnalyticsResponse,
   QuizDetailedReport,
   StudentPerformanceReport,
-  StudentDashboardStats,
-  StudentQuizSessionDetail,
 } from '@classquiz/shared';
 
 export interface TeacherAnalyticsQuery {
@@ -14,14 +12,6 @@ export interface TeacherAnalyticsQuery {
   endDate?: string;
   quizId?: string;
   subject?: string;
-}
-
-export interface StudentHistoryQueryParams {
-  page?: number;
-  limit?: number;
-  search?: string;
-  sortBy?: string;
-  sortOrder?: 'asc' | 'desc';
 }
 
 export async function fetchTeacherOverview(
@@ -48,46 +38,21 @@ export async function fetchStudentPerformanceForTeacher(
   return apiRequest<StudentPerformanceReport>(`/analytics/teacher/student/${studentId}`);
 }
 
-export async function fetchStudentDashboard(): Promise<StudentDashboardStats> {
-  return apiRequest<StudentDashboardStats>('/analytics/student/dashboard');
+export async function fetchTeacherDashboard(range: '7d' | '30d' | '90d' = '7d'): Promise<any> {
+  return apiRequest<any>(`/api/analytics/teacher/dashboard?range=${range}`);
 }
 
-export async function fetchStudentHistory(query: StudentHistoryQueryParams = {}) {
-  const params = new URLSearchParams();
-  if (query.page) params.append('page', query.page.toString());
-  if (query.limit) params.append('limit', query.limit.toString());
-  if (query.search) params.append('search', query.search);
-  if (query.sortBy) params.append('sortBy', query.sortBy);
-  if (query.sortOrder) params.append('sortOrder', query.sortOrder);
-
-  const qs = params.toString() ? `?${params.toString()}` : '';
-  return apiRequest<{
-    items: Array<{
-      sessionId: string;
-      roomCode: string;
-      quizTitle: string;
-      endedAt: string;
-      rank: number;
-      totalParticipants: number;
-      points: number;
-      coins: number;
-      accuracyPercentage: number;
-      correctAnswers: number;
-      totalQuestions: number;
-    }>;
-    pagination: {
-      page: number;
-      limit: number;
-      total: number;
-      totalPages: number;
-    };
-  }>(`/analytics/student/history${qs}`);
-}
-
-export async function fetchStudentSessionDetail(
-  sessionId: string
-): Promise<StudentQuizSessionDetail> {
-  return apiRequest<StudentQuizSessionDetail>(`/analytics/student/history/${sessionId}`);
+export async function fetchTeacherStudents(params: {
+  search?: string;
+  sortBy?: 'points' | 'quizzes' | 'name';
+  sortOrder?: 'asc' | 'desc';
+} = {}): Promise<{ students: any[]; total: number }> {
+  const q = new URLSearchParams();
+  if (params.search) q.append('search', params.search);
+  if (params.sortBy) q.append('sortBy', params.sortBy);
+  if (params.sortOrder) q.append('sortOrder', params.sortOrder);
+  const qs = q.toString() ? `?${q.toString()}` : '';
+  return apiRequest<{ students: any[]; total: number }>(`/api/analytics/teacher/students${qs}`);
 }
 
 /**
@@ -98,7 +63,7 @@ export async function downloadReportCSV(
   id: string
 ): Promise<void> {
   const token = localStorage.getItem('classquiz_access_token');
-  const response = await fetch(`${env.VITE_API_URL}/analytics/teacher/export/${type}/${id}`, {
+  const response = await fetch(`${env.VITE_API_URL}/api/analytics/teacher/export/${type}/${id}`, {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },

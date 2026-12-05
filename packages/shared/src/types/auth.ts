@@ -24,6 +24,9 @@ export interface JwtPayload {
   email: string;
   role: UserRole;
   name: string;
+  prn?: string;
+  isGuest?: boolean;
+  sessionId?: string;
   iat?: number;
   exp?: number;
 }

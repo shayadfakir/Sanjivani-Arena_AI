@@ -4,13 +4,16 @@ import {
   Users,
   Maximize2,
   Minimize2,
-  Tv,
   Sparkles,
   Wifi,
   AlertTriangle,
   Clock,
   CheckCircle2,
   Trophy,
+  Play,
+  SkipBack,
+  SkipForward,
+  Lock,
 } from 'lucide-react';
 import { fetchLiveSessionForProjector } from '../api/session';
 import { createQuizSocket, type TypedSocketClient } from '../api/socket';
@@ -36,7 +39,7 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
   const [sessionState, setSessionState] = useState<SessionState>('WAITING');
   const [activeCount, setActiveCount] = useState(0);
   const [participants, setParticipants] = useState<
-    Array<{ studentId: string; displayName: string; isOnline: boolean }>
+    Array<{ studentId: string; displayName: string; prn?: string; isOnline: boolean }>
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
 
   // Live Question Engine State
   const [currentQuestion, setCurrentQuestion] = useState<ProjectorQuestionDTO | null>(null);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [questionPhase, setQuestionPhase] = useState<
     'LOBBY' | 'QUESTION_ACTIVE' | 'QUESTION_LOCKED' | 'ANSWER_REVEALED' | 'LEADERBOARD' | 'COMPLETED'
   >('LOBBY');
@@ -77,6 +81,7 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
         data.session.participants.map((p) => ({
           studentId: p.studentId,
           displayName: p.displayName,
+          prn: (p as any).prn,
           isOnline: p.isOnline,
         }))
       );
@@ -85,7 +90,7 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
         setQuestionPhase('COMPLETED');
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to initialize projector display');
+      setError(err.response?.data?.message || err.message || 'Failed to initialize projector display');
     } finally {
       setLoading(false);
     }
@@ -95,10 +100,10 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
     loadData();
   }, [loadData]);
 
-  // QR Code Generation for Lobby
+  // QR Code Generation for Lobby (points strictly to Fast Join /play?code=...)
   useEffect(() => {
     if (session && qrCanvasRef.current && questionPhase === 'LOBBY') {
-      const joinUrl = `${window.location.origin}/student/play/${session.id}?code=${session.roomCode}`;
+      const joinUrl = `${window.location.origin}/play?code=${session.roomCode}`;
       QRCode.toCanvas(qrCanvasRef.current, joinUrl, {
         width: 220,
         margin: 2,
@@ -159,10 +164,24 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
       setParticipants(data.participants);
     });
 
+    socket.on('session:participant-status', ({ studentId, displayName, prn, isOnline }) => {
+      setParticipants((prev) => {
+        const idx = prev.findIndex((p) => p.studentId === studentId);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = { studentId, displayName, prn: prn ?? updated[idx].prn, isOnline };
+          return updated;
+        }
+        return [...prev, { studentId, displayName, prn, isOnline }];
+      });
+    });
+
     socket.on('question:projector', (data) => {
+      setSessionState('IN_PROGRESS');
       setCurrentQuestion(data);
+      setCurrentQuestionIndex(Math.max(0, data.questionNumber - 1));
       setRevealData(null);
-      setAnsweredCount(0);
+      setAnsweredCount(data.submissionCount || 0);
       setQuestionPhase('QUESTION_ACTIVE');
     });
 
@@ -180,6 +199,8 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
     });
 
     socket.on('leaderboard:updated', (data) => {
+      setSessionState('IN_PROGRESS');
+      setCurrentQuestionIndex(data.questionIndex);
       setLeaderboard(data.topParticipants);
       setQuestionPhase('LEADERBOARD');
     });
@@ -210,6 +231,38 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
     }
   };
 
+  // Direct Presenter Controls on Projector View (so presenter never has to leave projector)
+  const handleStartQuiz = () => {
+    if (!socketRef.current || !session) return;
+    socketRef.current.emit('session:teacher-start', { sessionId: session.id });
+  };
+
+  const handlePreviousQuestion = () => {
+    if (!socketRef.current || !session || currentQuestionIndex <= 0) return;
+    socketRef.current.emit('teacher:previous-question', { sessionId: session.id });
+  };
+
+  const handleNextQuestion = () => {
+    if (!socketRef.current || !session) return;
+    socketRef.current.emit('teacher:next-question', { sessionId: session.id });
+  };
+
+  const handleCloseQuestionEarly = () => {
+    if (!socketRef.current || !session) return;
+    socketRef.current.emit('teacher:question-close', {
+      sessionId: session.id,
+      questionIndex: currentQuestionIndex,
+    });
+  };
+
+  const handleShowLeaderboard = () => {
+    if (!socketRef.current || !session) return;
+    socketRef.current.emit('teacher:show-leaderboard', { sessionId: session.id });
+  };
+
+  const totalQuestionsCount = currentQuestion?.totalQuestions || session?.totalQuestions || 0;
+  const isLastQuestion = totalQuestionsCount > 0 && currentQuestionIndex + 1 >= totalQuestionsCount;
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center space-y-4">
@@ -236,12 +289,16 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
       {/* Top Bar Header */}
       <header className="flex items-center justify-between border-b border-slate-800/80 pb-5">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <Tv className="w-7 h-7 text-slate-950" />
+          <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-md border border-slate-200 shrink-0">
+            <img
+              src="/brand/sanjivani-logo.png"
+              alt="Sanjivani Arena"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-widest text-emerald-400">
-              Classroom Projector Display
+            <span className="text-xs font-extrabold uppercase tracking-widest text-rose-400">
+              Sanjivani Arena • Projector Display
             </span>
             <h1 className="text-xl md:text-2xl font-black tracking-tight text-white">
               {session.quizTitle}
@@ -274,6 +331,19 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
           >
             {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
           </button>
+
+          <button
+            onClick={() => {
+              if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+              }
+              window.location.href = `/session/${sessionId}/lobby`;
+            }}
+            className="px-4 py-3 rounded-2xl bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-200 hover:text-white text-xs font-bold transition-all shadow-md"
+            title="Exit Projector View & Return to Lobby"
+          >
+            Exit Projector
+          </button>
         </div>
       </header>
 
@@ -284,7 +354,7 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 flex flex-col items-center lg:items-start text-center lg:text-left space-y-6">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-bold uppercase tracking-wider">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold uppercase tracking-wider">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Join Now On Any Smartphone</span>
                 </div>
@@ -347,12 +417,19 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
                       key={p.studentId}
                       className="bg-slate-800/80 border border-slate-700/70 p-3 rounded-2xl flex items-center gap-2.5 transition-all animate-in fade-in zoom-in-95"
                     >
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-500 text-white font-extrabold text-xs flex items-center justify-center uppercase shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#B91C1C] to-amber-500 text-white font-extrabold text-xs flex items-center justify-center uppercase shrink-0">
                         {p.displayName.charAt(0)}
                       </div>
-                      <span className="text-sm font-bold text-white truncate">
-                        {p.displayName}
-                      </span>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-sm font-bold text-white truncate">
+                          {p.displayName}
+                        </span>
+                        {p.prn && (
+                          <span className="text-[10px] font-mono font-bold text-emerald-400 truncate">
+                            {p.prn}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -370,7 +447,7 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
               {/* Question Text & Timer Bar */}
               <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-4 shadow-2xl">
                 <div className="flex items-center justify-between">
-                  <span className="px-3.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 font-extrabold text-xs tracking-wider uppercase border border-indigo-500/30">
+                  <span className="px-3.5 py-1 rounded-full bg-rose-500/20 text-rose-300 font-extrabold text-xs tracking-wider uppercase border border-rose-500/30">
                     Question {currentQuestion.questionNumber} of {currentQuestion.totalQuestions}
                   </span>
 
@@ -403,13 +480,14 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
                   return (
                     <div
                       key={opt.color}
-                      className={`${cfg.bgClass} text-white p-6 rounded-3xl shadow-xl flex items-center justify-between gap-4 transition-all duration-300 ${
+                      className={`p-6 rounded-3xl shadow-xl flex items-center justify-between gap-4 transition-all duration-300 ${
                         isRevealed && !isCorrect
                           ? 'opacity-35 scale-95'
                           : isRevealed && isCorrect
                           ? 'ring-8 ring-emerald-400 scale-[1.02] shadow-2xl'
                           : ''
                       }`}
+                      style={{ backgroundColor: cfg.hex, color: cfg.id === 'YELLOW' ? '#111827' : '#FFFFFF' }}
                     >
                       <div className="flex items-center gap-4 overflow-hidden">
                         <div className="w-14 h-14 rounded-2xl bg-black/25 flex items-center justify-center font-black text-2xl shrink-0">
@@ -485,6 +563,11 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
                       {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
                     </span>
                     <span className="font-bold text-lg">{item.displayName}</span>
+                    {item.prn && (
+                      <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                        {item.prn}
+                      </span>
+                    )}
                     {item.rankDelta !== undefined && (
                       <span className="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-0.5">
                         {item.rankDelta > 0 ? (
@@ -552,13 +635,105 @@ export const ProjectorDisplayPage: React.FC<ProjectorDisplayPageProps> = ({
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800/80 pt-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
-        <div className="flex items-center gap-2">
-          <Wifi className="w-4 h-4 text-emerald-400" />
-          <span>Real-time Authoritative Server Synchronized</span>
+      {/* Presenter Control Bar + Footer */}
+      <footer className="border-t border-slate-800/80 pt-4 space-y-3">
+        {questionPhase === 'LOBBY' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3">
+            <span className="text-xs font-semibold text-slate-300">
+              {participants.length === 0
+                ? 'Waiting for at least 1 student to join before starting...'
+                : `${participants.length} student${participants.length === 1 ? '' : 's'} ready in lobby`}
+            </span>
+            <button
+              type="button"
+              onClick={handleStartQuiz}
+              disabled={participants.length === 0}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all ${
+                participants.length === 0
+                  ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+                  : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:opacity-95 text-slate-950 shadow-lg shadow-emerald-500/20 active:scale-95'
+              }`}
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Start Quiz Now</span>
+            </button>
+          </div>
+        )}
+
+        {(questionPhase === 'QUESTION_ACTIVE' ||
+          questionPhase === 'QUESTION_LOCKED' ||
+          questionPhase === 'ANSWER_REVEALED' ||
+          questionPhase === 'LEADERBOARD') && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handlePreviousQuestion}
+                disabled={currentQuestionIndex <= 0}
+                className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                  currentQuestionIndex <= 0
+                    ? 'bg-slate-900 text-slate-600 border-slate-800 cursor-not-allowed'
+                    : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700 active:scale-95'
+                }`}
+              >
+                <SkipBack className="w-4 h-4" />
+                <span>Previous Question</span>
+              </button>
+
+              {questionPhase === 'QUESTION_ACTIVE' && (
+                <button
+                  type="button"
+                  onClick={handleCloseQuestionEarly}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold transition-all active:scale-95"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>Reveal Answer Now</span>
+                </button>
+              )}
+
+              {(questionPhase === 'QUESTION_LOCKED' || questionPhase === 'ANSWER_REVEALED') && (
+                <button
+                  type="button"
+                  onClick={handleShowLeaderboard}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold transition-all active:scale-95"
+                >
+                  <Trophy className="w-4 h-4" />
+                  <span>Show Leaderboard</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-mono text-slate-400 hidden sm:inline">
+                Q {currentQuestionIndex + 1} / {totalQuestionsCount}
+              </span>
+              <button
+                type="button"
+                onClick={handleNextQuestion}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:opacity-95 text-slate-950 text-xs font-black shadow-lg shadow-emerald-500/20 transition-all active:scale-95"
+              >
+                <span>
+                  {isLastQuestion
+                    ? questionPhase === 'LEADERBOARD'
+                      ? 'Finish Quiz & Show Podium'
+                      : 'Skip Leaderboard & Finish Quiz'
+                    : questionPhase === 'LEADERBOARD'
+                    ? 'Next Question'
+                    : 'Skip Leaderboard → Next Question'}
+                </span>
+                <SkipForward className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+          <div className="flex items-center gap-2">
+            <Wifi className="w-4 h-4 text-emerald-400" />
+            <span>Real-time Authoritative Server Synchronized</span>
+          </div>
+          <span>Sanjivani Arena • Think. Answer. Compete.</span>
         </div>
-        <span>ClassQuiz Engine • Built for 50+ Live Classroom Students</span>
       </footer>
     </div>
   );

@@ -5,7 +5,8 @@ import { createApp } from './server.js';
 
 // Connect to MongoDB
 try {
-  await connectDatabase(env.MONGODB_URI);
+  const conn = await connectDatabase(env.MONGODB_URI);
+  logger.info(`📦 MongoDB Active Database: ${conn.connection.name}`);
 } catch (err: any) {
   logger.error('Database connection failed, starting server in offline mode:', { error: err.message });
 }

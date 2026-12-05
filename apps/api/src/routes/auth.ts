@@ -1,5 +1,14 @@
 import { Router } from 'express';
-import { register, login, refresh, logout, getMe } from '../controllers/auth.controller.js';
+import {
+  register,
+  login,
+  refresh,
+  logout,
+  getMe,
+  updateProfile,
+  changePassword,
+  forgotPassword,
+} from '../controllers/auth.controller.js';
 import { validateBody } from '../middleware/validate.js';
 import { requireAuth, requireTeacher, requireStudent } from '../middleware/auth.js';
 import { authRateLimiter } from '../middleware/security.js';
@@ -12,6 +21,9 @@ authRouter.post('/login', authRateLimiter, validateBody(LoginSchema), login);
 authRouter.post('/refresh', validateBody(RefreshTokenSchema), refresh);
 authRouter.post('/logout', logout);
 authRouter.get('/me', requireAuth, getMe);
+authRouter.put('/profile', requireAuth, updateProfile);
+authRouter.put('/password', requireAuth, changePassword);
+authRouter.post('/forgot-password', authRateLimiter, forgotPassword);
 
 // Test routes for role authorization testing
 if (process.env.NODE_ENV === 'test') {

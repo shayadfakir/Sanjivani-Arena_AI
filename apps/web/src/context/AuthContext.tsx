@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../api/client';
 import type { UserDTO, AuthResponse } from '@classquiz/shared';
 
@@ -9,20 +9,33 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<UserDTO>;
-  register: (name: string, email: string, password: string, role: 'teacher' | 'student') => Promise<UserDTO>;
+  register: (name: string, email: string, password: string) => Promise<UserDTO>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateProfile: (name: string) => Promise<UserDTO>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserDTO | null>(null);
+  const [token, setToken] = useState<string | null>(() =>
+    localStorage.getItem('classquiz_access_token')
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const fetchCurrentUser = async () => {
-    const token = localStorage.getItem('classquiz_access_token');
-    if (!token) {
+  const clearSession = useCallback(() => {
+    localStorage.removeItem('classquiz_access_token');
+    localStorage.removeItem('classquiz_refresh_token');
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const fetchCurrentUser = useCallback(async () => {
+    const storedToken = localStorage.getItem('classquiz_access_token');
+    if (!storedToken) {
+      setToken(null);
       setUser(null);
       setIsLoading(false);
       return;
@@ -30,19 +43,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     try {
       const data = await apiRequest<{ user: UserDTO }>('/api/auth/me');
-      setUser(data.user);
+      // Only teacher portal sessions stay logged in; students join via PIN+PRN Fast Join
+      if (data.user.role !== 'teacher') {
+        clearSession();
+      } else {
+        setToken(localStorage.getItem('classquiz_access_token'));
+        setUser(data.user);
+      }
     } catch {
-      localStorage.removeItem('classquiz_access_token');
-      localStorage.removeItem('classquiz_refresh_token');
-      setUser(null);
+      clearSession();
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [clearSession]);
 
   useEffect(() => {
     fetchCurrentUser();
-  }, []);
+  }, [fetchCurrentUser]);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      clearSession();
+    };
+    window.addEventListener('classquiz:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('classquiz:unauthorized', onUnauthorized);
+  }, [clearSession]);
 
   const login = async (email: string, password: string): Promise<UserDTO> => {
     const data = await apiRequest<AuthResponse>('/api/auth/login', {
@@ -50,8 +75,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify({ email, password }),
     });
 
+    if (data.user.role !== 'teacher') {
+      throw new Error('Students do not need to log in. Use Join Quiz with your Room PIN & Roll No.');
+    }
+
     localStorage.setItem('classquiz_access_token', data.tokens.accessToken);
     localStorage.setItem('classquiz_refresh_token', data.tokens.refreshToken);
+    setToken(data.tokens.accessToken);
     setUser(data.user);
     return data.user;
   };
@@ -59,16 +89,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (
     name: string,
     email: string,
-    password: string,
-    role: 'teacher' | 'student'
+    password: string
   ): Promise<UserDTO> => {
     const data = await apiRequest<AuthResponse>('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password, role }),
+      body: JSON.stringify({ name, email, password, role: 'teacher' }),
     });
 
     localStorage.setItem('classquiz_access_token', data.tokens.accessToken);
     localStorage.setItem('classquiz_refresh_token', data.tokens.refreshToken);
+    setToken(data.tokens.accessToken);
     setUser(data.user);
     return data.user;
   };
@@ -85,9 +115,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // Ignore logout API error
     } finally {
-      localStorage.removeItem('classquiz_access_token');
-      localStorage.removeItem('classquiz_refresh_token');
-      setUser(null);
+      clearSession();
+      window.history.replaceState({}, '', '/');
     }
   };
 
@@ -95,7 +124,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchCurrentUser();
   };
 
-  const token = localStorage.getItem('classquiz_access_token');
+  const updateProfile = async (name: string): Promise<UserDTO> => {
+    const data = await apiRequest<{ message: string; user: UserDTO }>('/api/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    });
+    setUser(data.user);
+    return data.user;
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+    await apiRequest<{ message: string }>('/api/auth/password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  };
 
   return (
     <AuthContext.Provider
@@ -109,6 +152,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         refreshProfile,
+        updateProfile,
+        changePassword,
       }}
     >
       {children}

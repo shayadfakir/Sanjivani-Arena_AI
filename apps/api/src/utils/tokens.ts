@@ -92,6 +92,27 @@ export function generateRoomCode(): string {
   return code;
 }
 
+export function generateGuestStudentToken(input: {
+  studentId: string;
+  name: string;
+  prn?: string;
+  sessionId: string;
+}): string {
+  const payload: JwtPayload = {
+    sub: input.studentId,
+    email: `guest_${input.studentId}@classquiz.local`,
+    role: 'student',
+    name: input.name,
+    prn: input.prn || '',
+    isGuest: true,
+    sessionId: input.sessionId,
+  };
+
+  return jwt.sign(payload, env.JWT_SECRET, {
+    expiresIn: '12h',
+  });
+}
+
 export function verifyAccessToken(token: string): JwtPayload {
   return jwt.verify(token, env.JWT_SECRET) as JwtPayload;
 }

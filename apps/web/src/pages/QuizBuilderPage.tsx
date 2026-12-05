@@ -71,6 +71,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
     randomizeQuestions: false,
     randomizeAnswers: false,
     showLeaderboard: true,
+    showQuestionsOnStudentDevice: false,
     leaderboardDurationSeconds: 6,
     maxParticipants: 60,
   });
@@ -94,7 +95,10 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
           setQuestions(quiz.questions);
         }
         if (quiz.settings) {
-          setSettings(quiz.settings);
+          setSettings({
+            ...quiz.settings,
+            showQuestionsOnStudentDevice: Boolean(quiz.settings.showQuestionsOnStudentDevice),
+          });
         }
       })
       .catch((err) => {
@@ -271,7 +275,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
   if (loading) {
     return (
       <div className="py-20 text-center space-y-4">
-        <div className="w-8 h-8 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin mx-auto" />
+        <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
         <p className="text-sm text-slate-400">Loading quiz details...</p>
       </div>
     );
@@ -283,11 +287,11 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Step Navigation */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/[0.06]">
         <div className="flex items-center gap-4">
           <button
             onClick={onBack}
-            className="p-2 text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
+            className="p-2 text-slate-400 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] rounded-xl transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -302,7 +306,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
         </div>
 
         {/* Step Indicators */}
-        <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-2xl border border-slate-800">
+        <div className="flex items-center gap-1 bg-[#111827] p-1 rounded-2xl border border-white/[0.07]">
           {[
             { num: 1, label: 'Info' },
             { num: 2, label: 'Questions' },
@@ -314,7 +318,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
               onClick={() => setCurrentStep(s.num as any)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                 currentStep === s.num
-                  ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -327,10 +331,10 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
 
       {/* STEP 1: BASIC INFORMATION */}
       {currentStep === 1 && (
-        <div className="max-w-2xl mx-auto bg-slate-800/40 border border-slate-700/60 rounded-3xl p-6 md:p-8 space-y-6">
+        <div className="max-w-2xl mx-auto bg-[#111827] border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] rounded-2xl p-6 md:p-8 space-y-6">
           <div className="space-y-1">
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <Info className="w-5 h-5 text-emerald-400" />
+              <Info className="w-5 h-5 text-blue-400" />
               <span>Step 1: Basic Information</span>
             </h3>
             <p className="text-xs text-slate-400">
@@ -341,7 +345,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
           <div className="space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">
-                Quiz Title <span className="text-emerald-400">*</span>
+                Quiz Title <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
@@ -349,7 +353,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={120}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[#0B1120] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
                 required
               />
             </div>
@@ -362,7 +366,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                   placeholder="e.g. Physics, History, Math"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[#0B1120] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -373,7 +377,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                   placeholder="https://..."
                   value={coverImageUrl}
                   onChange={(e) => setCoverImageUrl(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-[#0B1120] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
             </div>
@@ -385,7 +389,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={3}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[#0B1120] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
               />
             </div>
 
@@ -396,23 +400,23 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 rows={2}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+                className="w-full bg-[#0B1120] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
               />
             </div>
           </div>
 
-          <div className="flex justify-between pt-4 border-t border-slate-800">
+          <div className="flex justify-between pt-4 border-t border-white/[0.06]">
             <button
               onClick={() => handleSaveQuiz('draft')}
               disabled={saving}
-              className="px-4 py-2 text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
+              className="px-4 py-2 text-xs font-bold text-slate-300 hover:text-white bg-white/[0.06] hover:bg-white/[0.11] rounded-xl transition-colors"
             >
               Save as Draft
             </button>
 
             <button
               onClick={() => setCurrentStep(2)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
             >
               <span>Next: Add Questions</span>
               <ArrowRight className="w-4 h-4" />
@@ -425,14 +429,14 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
       {currentStep === 2 && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Question List Sidebar */}
-          <div className="lg:col-span-4 bg-slate-800/40 border border-slate-700/60 rounded-3xl p-5 space-y-4">
+          <div className="lg:col-span-4 bg-[#111827] border border-white/[0.07] rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Questions ({questions.length})
               </span>
               <button
                 onClick={addQuestion}
-                className="flex items-center gap-1.5 text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl transition-colors"
+                className="flex items-center gap-1.5 text-xs font-bold bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 px-3 py-1.5 rounded-xl transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Question</span>
@@ -444,18 +448,18 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                 <div
                   key={q.id || idx}
                   onClick={() => setSelectedQuestionIndex(idx)}
-                  className={`p-3 rounded-2xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
+                  className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
                     selectedQuestionIndex === idx
-                      ? 'bg-slate-800 border-emerald-500 shadow-md shadow-emerald-500/10'
-                      : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 text-slate-400'
+                      ? 'bg-white/[0.06] border-blue-500/60 shadow-sm'
+                      : 'bg-[#0B1120] border-white/[0.06] hover:border-white/[0.12] text-slate-400'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden">
                     <span
                       className={`w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 ${
                         selectedQuestionIndex === idx
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-slate-800 text-slate-400'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-white/[0.06] text-slate-400'
                       }`}
                     >
                       {idx + 1}
@@ -601,6 +605,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                         <div className="flex items-center gap-2">
                           <span
                             className={`w-3.5 h-3.5 rounded-full ${cfg.bgClass} inline-block`}
+                            style={{ backgroundColor: cfg.hex }}
                           />
                           <span className="text-xs font-bold text-white uppercase tracking-wider">
                             {cfg.name} ({cfg.shape})
@@ -660,7 +665,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
 
               <button
                 onClick={() => setCurrentStep(3)}
-                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
               >
                 <span>Next: Quiz Settings</span>
                 <ArrowRight className="w-4 h-4" />
@@ -764,6 +769,24 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                 Default 60 gives comfortable headroom for 50 simultaneous active students.
               </span>
             </div>
+
+            {/* Student Mobile Display Mode */}
+            <div className="flex items-center justify-between p-4 bg-slate-900 border border-slate-800 rounded-2xl">
+              <div>
+                <p className="text-sm font-bold text-white">Show Questions on Student Phones</p>
+                <p className="text-xs text-slate-400">
+                  {settings.showQuestionsOnStudentDevice
+                    ? 'Students see the question text & answers on their phones (dual display)'
+                    : 'Students see only 4 colored buttons — they read questions from the projector (anti-cheat default)'}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.showQuestionsOnStudentDevice || false}
+                onChange={(e) => setSettings({ ...settings, showQuestionsOnStudentDevice: e.target.checked })}
+                className="w-5 h-5 rounded accent-emerald-500 cursor-pointer"
+              />
+            </div>
           </div>
 
           <div className="flex justify-between pt-4 border-t border-slate-800">
@@ -776,7 +799,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
 
             <button
               onClick={() => setCurrentStep(4)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
             >
               <span>Next: Preview & Publish</span>
               <ArrowRight className="w-4 h-4" />
@@ -800,12 +823,12 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <div className="flex items-center gap-1 bg-[#0B1120] p-1 rounded-xl border border-white/[0.07]">
               <button
                 onClick={() => setPreviewMode('projector')}
                 className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
                   previewMode === 'projector'
-                    ? 'bg-purple-600 text-white shadow-md'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -816,7 +839,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                 onClick={() => setPreviewMode('mobile')}
                 className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
                   previewMode === 'mobile'
-                    ? 'bg-emerald-600 text-white shadow-md'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -831,7 +854,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
             <div className="bg-slate-950 border-4 border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold text-purple-400 bg-purple-950/60 border border-purple-500/40 px-3 py-1 rounded-full uppercase tracking-wider">
+                  <span className="text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 px-3 py-1 rounded-full uppercase tracking-wider">
                     Projector Display Simulation
                   </span>
                   <span className="text-xs text-slate-400 font-semibold">{title}</span>
@@ -862,7 +885,8 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
                   return (
                     <div
                       key={option.id}
-                      className={`${cfg.bgClass} text-white p-5 rounded-2xl shadow-lg flex items-center gap-4 transition-transform hover:scale-[1.01]`}
+                      className={`text-white p-5 rounded-2xl shadow-lg flex items-center gap-4 transition-transform hover:scale-[1.01]`}
+                      style={{ backgroundColor: cfg.hex, color: cfg.id === 'YELLOW' ? '#111827' : '#FFFFFF' }}
                     >
                       <div className="w-10 h-10 rounded-xl bg-black/20 flex items-center justify-center font-black text-lg">
                         {optIdx === 0 ? '▲' : optIdx === 1 ? '◆' : optIdx === 2 ? '●' : '■'}
@@ -897,40 +921,53 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
               <div className="w-24 h-4 bg-slate-800 rounded-full mx-auto mb-2" />
 
               <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-xs text-slate-400">
-                <span>ClassQuiz Mobile</span>
+                <span>Sanjivani Arena Mobile</span>
                 <span className="font-mono text-emerald-400 font-bold">{currentQ.durationSeconds}s left</span>
               </div>
 
-              {/* Anti-Cheating Guarantee Banner */}
-              <div className="p-3 bg-slate-900 border border-slate-800 rounded-2xl text-center space-y-1">
-                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">
-                  Anti-Cheating Guard Active
-                </span>
-                <p className="text-[11px] text-slate-400">
-                  Look at the classroom projector screen and tap the matching color.
-                </p>
-              </div>
+              {/* Student Display Mode Preview Banner */}
+              {settings.showQuestionsOnStudentDevice ? (
+                <div className="p-3 bg-slate-900 border border-rose-500/40 rounded-2xl text-center space-y-1">
+                  <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider block">
+                    Dual Q&A Mode Active
+                  </span>
+                  <p className="text-xs font-bold text-white leading-snug">
+                    {currentQ.text || 'Question text appears here on student mobile'}
+                  </p>
+                </div>
+              ) : (
+                <div className="p-3 bg-slate-900 border border-slate-800 rounded-2xl text-center space-y-1">
+                  <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">
+                    Anti-Cheating Guard Active
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Look at the classroom projector screen and tap the matching color.
+                  </p>
+                </div>
+              )}
 
-              {/* The 4 Color-Only Buttons */}
+              {/* The 4 Color Buttons */}
               <div className="grid grid-cols-2 gap-3 pt-2">
                 {colors.map((c, idx) => {
                   const cfg = COLOR_CONFIGS[c];
                   const isSelected = previewSelectedOption === c;
+                  const optText = currentQ.options[idx]?.text;
 
                   return (
                     <button
                       key={c}
                       type="button"
                       onClick={() => setPreviewSelectedOption(c)}
-                      className={`${cfg.bgClass} aspect-square rounded-3xl flex flex-col items-center justify-center text-white shadow-lg transition-transform active:scale-95 ${
+                      className={`aspect-square rounded-3xl p-2 flex flex-col items-center justify-center shadow-lg transition-transform active:scale-95 ${
                         isSelected ? 'ring-4 ring-white' : ''
                       }`}
+                      style={{ backgroundColor: cfg.hex, color: cfg.id === 'YELLOW' ? '#111827' : '#FFFFFF' }}
                     >
                       <span className="text-3xl font-black">
                         {idx === 0 ? '▲' : idx === 1 ? '◆' : idx === 2 ? '●' : '■'}
                       </span>
-                      <span className="text-xs font-bold uppercase tracking-wider mt-1 opacity-90">
-                        {cfg.name}
+                      <span className="text-xs font-bold tracking-wider mt-1 opacity-90 text-center break-words max-w-full">
+                        {settings.showQuestionsOnStudentDevice && optText ? optText : cfg.name}
                       </span>
                     </button>
                   );
@@ -966,7 +1003,7 @@ export const QuizBuilderPage: React.FC<QuizBuilderPageProps> = ({
               <button
                 onClick={() => handleSaveQuiz('published')}
                 disabled={saving}
-                className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs rounded-xl shadow-xl shadow-emerald-500/20 transition-all disabled:opacity-50 active:scale-95"
+                className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl shadow-sm transition-all disabled:opacity-50 active:scale-95"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{saving ? 'Saving...' : 'Publish Quiz'}</span>

@@ -66,7 +66,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
       <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center">
               <Calendar className="w-5 h-5" />
             </div>
             <div>
@@ -126,7 +126,7 @@ export const ScheduleModal: React.FC<ScheduleModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 text-sm font-semibold rounded-xl text-white bg-purple-600 hover:bg-purple-500 shadow-lg shadow-purple-600/30 transition-colors disabled:opacity-50"
+              className="px-5 py-2 text-sm font-semibold rounded-xl text-white bg-blue-600 hover:bg-blue-500 shadow-sm transition-colors disabled:opacity-50"
             >
               {submitting ? 'Scheduling...' : 'Save Schedule'}
             </button>

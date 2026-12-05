@@ -158,7 +158,7 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                 </div>
                 <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-3.5">
                   <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Avg Time</p>
-                  <p className="text-xl font-black text-indigo-400 mt-1">
+                  <p className="text-xl font-black text-rose-400 mt-1">
                     {(report.session.averageResponseTimeMs / 1000).toFixed(1)}s
                   </p>
                 </div>
@@ -220,7 +220,7 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
               {/* Question Analysis Table */}
               <div className="space-y-3">
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <HelpCircle className="w-5 h-5 text-indigo-400" />
+                  <HelpCircle className="w-5 h-5 text-rose-400" />
                   <span>Question-Wise Accuracy & Submissions</span>
                 </h3>
 
@@ -295,6 +295,7 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                         <tr>
                           <th className="py-3 px-4">Rank</th>
                           <th className="py-3 px-4">Student</th>
+                          <th className="py-3 px-4">Roll No / PRN</th>
                           <th className="py-3 px-4 text-right">Points</th>
                           <th className="py-3 px-4 text-right">Coins</th>
                           <th className="py-3 px-4 text-center">Correct</th>
@@ -326,6 +327,9 @@ export const QuizReportModal: React.FC<QuizReportModalProps> = ({
                             </td>
                             <td className="py-3.5 px-4 font-bold text-white group-hover:text-emerald-400 transition-colors">
                               {r.displayName}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-xs font-semibold text-emerald-400">
+                              {r.prn || '—'}
                             </td>
                             <td className="py-3.5 px-4 text-right font-black text-emerald-400 font-mono">
                               {r.totalPoints}

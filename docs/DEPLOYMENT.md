@@ -1,6 +1,6 @@
 # Production & Free-Tier Deployment Guide
 
-This guide details how to deploy ClassQuiz securely on free-tier infrastructure while maintaining production reliability for 50+ concurrent classroom students.
+This guide details how to deploy **Sanjivani Arena** securely on 100% free-tier infrastructure while supporting real-time classroom WebSockets for 50+ concurrent students.
 
 ---
 
@@ -12,7 +12,7 @@ This guide details how to deploy ClassQuiz securely on free-tier infrastructure 
                   ┌───────────────┴───────────────┐
                   ▼                               ▼
        ┌─────────────────────┐         ┌─────────────────────┐
-       │   Cloudflare Pages  │         │ Persistent VM/Host  │
+       │ Vercel / Cloudflare │         │  Render.com (Free)  │
        │  (Static React SPA) │         │ (Node.js/Socket.IO) │
        └──────────┬──────────┘         └──────────┬──────────┘
                   │                               │
@@ -27,11 +27,11 @@ This guide details how to deploy ClassQuiz securely on free-tier infrastructure 
 ```
 
 ### Critical Architecture Note on WebSockets
-- **Do NOT deploy the API/Socket.IO backend on serverless/short-lived functions** (such as standard Vercel serverless or AWS Lambda functions without WebSocket adapters). The server-authoritative timer, active session state machine, and real-time room communication require a persistent Node.js process.
-- **Recommended Free/Low-Cost Persistent Hosts:**
-  1. **Oracle Cloud Infrastructure (OCI) Always Free VM**: 4 OCPUs, 24GB RAM (ARM Ampere) or 2 AMD compute instances, 100% free forever with static IP. Highest performance for 50–200 concurrent WebSockets.
-  2. **Render.com / Fly.io / Railway / Koyeb**: Persistent containers suitable for 50 concurrent students.
-  3. **Cloudflare Pages**: 100% free tier for static Vite React frontend with global CDN and unlimited bandwidth.
+- **Do NOT deploy the API/Socket.IO backend on serverless/short-lived functions** (such as Vercel Serverless Functions or AWS Lambda). The server-authoritative timer, active session state machine, and real-time room communication require a persistent Node.js process.
+- **Recommended Free Hosts:**
+  1. **Render.com Free Web Service / Koyeb / Oracle Cloud Always Free VM:** Persistent container with WebSocket (`wss://`) support.
+  2. **Vercel Hobby or Cloudflare Pages:** 100% free static CDN for `apps/web` (`vercel.json` and `public/_redirects` are pre-configured).
+  3. **MongoDB Atlas M0:** Free 512 MB cluster.
 
 ---
 
@@ -55,7 +55,7 @@ This guide details how to deploy ClassQuiz securely on free-tier infrastructure 
 NODE_ENV=production
 PORT=5000
 HOST=0.0.0.0
-CLIENT_URL=https://classquiz.pages.dev,https://classquiz.in
+CLIENT_URL=https://classquiz.pages.dev
 MONGODB_URI=mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/classquiz?retryWrites=true&w=majority
 JWT_SECRET=generate-secure-random-string-at-least-64-characters
 JWT_EXPIRES_IN=1d
@@ -74,21 +74,35 @@ VITE_SOCKET_URL=https://api.yourdomain.com
 
 ---
 
-## 4. Frontend Deployment (Cloudflare Pages)
+## 4. Frontend Deployment (Vercel or Cloudflare Pages — Free)
 
-1. Push your repository to GitHub or GitLab.
-2. In the [Cloudflare Dashboard](https://dash.cloudflare.com/), go to **Workers & Pages** → **Create application** → **Pages** → **Connect to Git**.
-3. Select the `QUIZ-APP` repository.
-4. Configure Build Settings:
+### Option A: Vercel (Recommended — 2 Minutes)
+1. Push your repository to GitHub (`https://github.com/shayadfakir/Sanjivani-Arena_AI.git`).
+2. Log into [Vercel](https://vercel.com) → **Add New Project** → Import `Sanjivani-Arena_AI`.
+3. Configure Build Settings:
+   - **Root Directory:** leave as `/` (or set build commands below at repo root)
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build --workspace=@classquiz/shared && npm run build --workspace=@classquiz/web`
+   - **Output Directory:** `apps/web/dist`
+   - **Install Command:** `npm install`
+   - *(Note: If you set **Root Directory** to `apps/web` instead, keep `apps/web/vercel.json` so `/play?code=...` and `/projector/:id` never 404 on reload.)*
+4. Add Environment Variables:
+   - `VITE_API_URL`: `https://<your-render-service>.onrender.com`
+   - `VITE_SOCKET_URL`: `https://<your-render-service>.onrender.com`
+5. Click **Deploy**.
+
+### Option B: Cloudflare Pages (Free Unlimited Bandwidth)
+1. In the [Cloudflare Dashboard](https://dash.cloudflare.com/), go to **Workers & Pages** → **Create application** → **Pages** → **Connect to Git**.
+2. Select the `Sanjivani-Arena_AI` repository.
+3. Configure Build Settings:
    - **Framework preset:** `Vite`
    - **Root directory:** `/`
    - **Build command:** `npm run build --workspace=@classquiz/shared && npm run build --workspace=@classquiz/web`
    - **Build output directory:** `apps/web/dist`
-5. Add Environment Variables:
-   - `VITE_API_URL`: `https://api.yourdomain.com` (or your Render/Fly URL)
-   - `VITE_SOCKET_URL`: `https://api.yourdomain.com`
-6. Click **Save and Deploy**.
-7. Cloudflare Pages automatically copies `apps/web/public/_redirects` (`/* /index.html 200`), guaranteeing that refreshing direct routes (e.g. `/projector/:id`, `/student/play/:id`) loads cleanly.
+4. Add Environment Variables:
+   - `VITE_API_URL`: `https://<your-render-service>.onrender.com`
+   - `VITE_SOCKET_URL`: `https://<your-render-service>.onrender.com`
+5. Click **Save and Deploy**. Cloudflare Pages automatically uses `apps/web/public/_redirects` (`/* /index.html 200`).
 
 ---
 

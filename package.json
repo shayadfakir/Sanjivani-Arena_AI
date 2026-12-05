@@ -2,7 +2,7 @@
   "name": "classquiz-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "ClassQuiz — Production Classroom Quiz Platform for 50+ concurrent students",
+  "description": "Sanjivani Arena — Real-Time Classroom Quiz Platform for Sanjivani College of Engineering",
   "workspaces": [
     "packages/*",
     "apps/*"

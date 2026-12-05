@@ -111,7 +111,7 @@ sequenceDiagram
     Note over Teacher,Student: Question Reveal & Leaderboard Phase
     Server->>Server: Timer expires -> question:locked
     Server-->>Student: question:locked
-    Server-->>Projector: question:reveal { correctColor: "RED", correctOptionId: "B", distribution }
+    Server-->>Projector: question:reveal { correctColor: "GREEN", correctOptionId: "B", distribution }
     Server->>Server: Calculate scores (70 base + speed bonus) & persist ledger
     Server-->>Projector: leaderboard:update { topParticipants, questionAccuracy }
     Server-->>Student: student:personal-score { pointsEarned, totalPoints, coins }

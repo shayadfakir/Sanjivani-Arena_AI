@@ -10,6 +10,7 @@ export interface IColorMapping {
 export interface IParticipant {
   studentId: mongoose.Types.ObjectId;
   displayName: string;
+  prn?: string;
   joinedAt: Date;
   isOnline: boolean;
   socketId?: string;
@@ -54,6 +55,11 @@ const ParticipantSchema = new Schema<IParticipant>(
       type: String,
       required: true,
       trim: true,
+    },
+    prn: {
+      type: String,
+      trim: true,
+      default: '',
     },
     joinedAt: {
       type: Date,
@@ -144,7 +150,17 @@ const LiveSessionSchema = new Schema<ILiveSession>(
     },
     currentQuestionState: {
       type: String,
-      enum: ['WAITING', 'QUESTION_ACTIVE', 'ANSWER_SUBMITTED', 'QUESTION_LOCKED', 'ANSWER_REVEALED', 'LEADERBOARD'],
+      enum: [
+        'READY',
+        'WAITING',
+        'QUESTION_ACTIVE',
+        'ANSWER_SUBMITTED',
+        'QUESTION_LOCKED',
+        'ANSWER_REVEALED',
+        'LEADERBOARD',
+        'NEXT_QUESTION',
+        'SESSION_COMPLETED',
+      ],
       default: 'WAITING',
     },
     colorMapping: {
@@ -171,6 +187,7 @@ const LiveSessionSchema = new Schema<ILiveSession>(
       maxParticipants: { type: Number, default: 60 },
       autoAdvanceQuestions: { type: Boolean, default: false },
       allowLateJoin: { type: Boolean, default: false },
+      showQuestionsOnStudentDevice: { type: Boolean, default: false },
     },
     displayToken: {
       type: String,

@@ -64,7 +64,7 @@ export const StudentPerformanceModal: React.FC<StudentPerformanceModalProps> = (
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-800 bg-slate-900/60 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">
               <User className="w-6 h-6" />
             </div>
             <div>
@@ -121,7 +121,7 @@ export const StudentPerformanceModal: React.FC<StudentPerformanceModalProps> = (
                 </div>
                 <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-4">
                   <p className="text-xs text-slate-400 font-semibold uppercase">Avg Response Time</p>
-                  <p className="text-2xl font-black text-indigo-400 mt-1">
+                  <p className="text-2xl font-black text-rose-400 mt-1">
                     {(report.averageResponseTimeMs / 1000).toFixed(1)}s
                   </p>
                 </div>
